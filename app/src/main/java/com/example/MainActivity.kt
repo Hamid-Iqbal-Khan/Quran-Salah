@@ -3,6 +3,7 @@ package com.example
 import android.content.Intent
 import android.os.Bundle
 import androidx.activity.ComponentActivity
+import androidx.activity.SystemBarStyle
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
@@ -10,16 +11,19 @@ import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
-import androidx.compose.foundation.border
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material.icons.outlined.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -66,7 +70,16 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        enableEdgeToEdge()
+        enableEdgeToEdge(
+            statusBarStyle = SystemBarStyle.light(
+                android.graphics.Color.TRANSPARENT,
+                android.graphics.Color.TRANSPARENT
+            ),
+            navigationBarStyle = SystemBarStyle.light(
+                android.graphics.Color.argb(0xE6, 0xFF, 0xFF, 0xFF),
+                android.graphics.Color.argb(0x80, 0x1B, 0x1B, 0x1B)
+            )
+        )
 
         // Create local notification channel and schedule alarms on start
         PrayerNotificationHelper.createNotificationChannel(applicationContext)
@@ -155,7 +168,10 @@ class MainActivity : ComponentActivity() {
         }
 
         setContent {
-            QuranSalahTheme {
+            // The design system uses hand-tuned light colours throughout, so render it
+            // consistently instead of mixing them with a dark system theme.
+            QuranSalahTheme(darkTheme = false) {
+            ResponsiveFontScale {
                 val quranViewModel: QuranViewModel = viewModel(factory = quranViewModelFactory)
                 val salahViewModel: SalahViewModel = viewModel(factory = salahViewModelFactory)
                 val mosqueViewModel: MosqueViewModel = viewModel(factory = mosqueViewModelFactory)
@@ -221,119 +237,133 @@ class MainActivity : ComponentActivity() {
                     }
                 }
 
-                Scaffold(
-                    modifier = Modifier.fillMaxSize(),
-                    contentWindowInsets = WindowInsets(0, 0, 0, 0),
-                    bottomBar = {
-                        // Hide bottom bar when reader or Qibla screen is open for maximum immersion
-                        if (currentTarget == null && !isShowingQiblaScreen) {
-                            NavigationBar(
-                                containerColor = MaterialTheme.colorScheme.surface,
-                                tonalElevation = 0.dp,
-                                modifier = Modifier.border(
-                                    width = 1.dp,
-                                    color = CleanMinBorder,
-                                    shape = androidx.compose.ui.graphics.RectangleShape
-                                )
-                            ) {
-                                NavigationDestination.values().forEach { destination ->
-                                    val isSelected = currentDestination == destination
-                                    NavigationBarItem(
-                                        selected = isSelected,
-                                        onClick = { currentDestination = destination },
-                                        icon = {
-                                            Icon(
-                                                imageVector = if (isSelected) destination.selectedIcon else destination.unselectedIcon,
-                                                contentDescription = destination.title,
-                                                tint = if (isSelected) CleanMinPrimary else CleanMinTextMuted
-                                            )
-                                        },
-                                        label = {
-                                            Text(
-                                                text = destination.title,
-                                                fontSize = 11.sp,
-                                                fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Normal,
-                                                color = if (isSelected) CleanMinPrimary else CleanMinTextMuted
-                                            )
-                                        },
-                                        colors = NavigationBarItemDefaults.colors(
-                                            selectedIconColor = CleanMinPrimary,
-                                            unselectedIconColor = CleanMinTextMuted,
-                                            indicatorColor = CleanMinPrimary.copy(alpha = 0.10f)
-                                        ),
-                                        modifier = Modifier.testTag("nav_tab_${destination.name.lowercase()}")
+                val showNavigation = currentTarget == null && !isShowingQiblaScreen
+
+                BoxWithConstraints(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .background(MaterialTheme.colorScheme.background)
+                ) {
+                    // Responsive breakpoints: rail on tablets / landscape, compact labels on small phones
+                    val useNavigationRail = maxWidth >= 600.dp
+                    val isCompactWidth = maxWidth < 360.dp
+                    val contentInsetSides = if (useNavigationRail) {
+                        WindowInsetsSides.Top + WindowInsetsSides.End + WindowInsetsSides.Bottom
+                    } else {
+                        WindowInsetsSides.Top + WindowInsetsSides.Horizontal
+                    }
+
+                    Row(modifier = Modifier.fillMaxSize()) {
+                        if (showNavigation && useNavigationRail) {
+                            AppNavigationRail(
+                                currentDestination = currentDestination,
+                                onSelect = { currentDestination = it }
+                            )
+                            VerticalDivider(thickness = 1.dp, color = CleanMinBorder)
+                        }
+
+                        Scaffold(
+                            modifier = Modifier
+                                .weight(1f)
+                                .fillMaxHeight(),
+                            containerColor = MaterialTheme.colorScheme.background,
+                            contentWindowInsets = WindowInsets(0, 0, 0, 0),
+                            bottomBar = {
+                                // Hide bottom bar when reader or Qibla screen is open for maximum immersion
+                                if (showNavigation && !useNavigationRail) {
+                                    AppBottomNavigation(
+                                        currentDestination = currentDestination,
+                                        showAllLabels = !isCompactWidth,
+                                        onSelect = { currentDestination = it }
                                     )
                                 }
                             }
-                        }
-                    }
-                ) { innerPadding ->
-                    Box(
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .padding(innerPadding)
-                            .consumeWindowInsets(innerPadding)
-                    ) {
-                        AnimatedContent(
-                            targetState = Triple(currentTarget, isShowingQiblaScreen, currentDestination),
-                            transitionSpec = { fadeIn() togetherWith fadeOut() },
-                            label = "ScreenTransition"
-                        ) { (readerTarget, showingQibla, destination) ->
-                            if (showingQibla) {
-                                QiblaScreen(
-                                    viewModel = qiblaViewModel,
-                                    onBack = { isShowingQiblaScreen = false }
-                                )
-                            } else if (readerTarget != null) {
-                                SurahReaderScreen(
-                                    quranViewModel = quranViewModel,
-                                    onBackClick = { quranViewModel.closeReader() }
-                                )
-                            } else {
-                                when (destination) {
-                                    NavigationDestination.HOME -> HomeScreen(
-                                        quranViewModel = quranViewModel,
-                                        salahViewModel = salahViewModel,
-                                        hadithViewModel = hadithViewModel,
-                                        onNavigateToQuran = { currentDestination = NavigationDestination.QURAN },
-                                        onNavigateToSalah = { currentDestination = NavigationDestination.SALAH },
-                                        onNavigateToQibla = { isShowingQiblaScreen = true },
-                                        onNavigateToHadith = { currentDestination = NavigationDestination.HADITH },
-                                        onNavigateToBookmarks = { currentDestination = NavigationDestination.BOOKMARKS },
-                                        onOpenSurah = { surahNum, ayahNum ->
-                                            quranViewModel.openSurah(surahNum, ayahNum)
+                        ) { innerPadding ->
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxSize()
+                                    .padding(innerPadding)
+                                    .consumeWindowInsets(innerPadding)
+                            ) {
+                                AnimatedContent(
+                                    targetState = Triple(currentTarget, isShowingQiblaScreen, currentDestination),
+                                    transitionSpec = { fadeIn() togetherWith fadeOut() },
+                                    label = "ScreenTransition"
+                                ) { (readerTarget, showingQibla, destination) ->
+                                    if (showingQibla) {
+                                        QiblaScreen(
+                                            viewModel = qiblaViewModel,
+                                            onBack = { isShowingQiblaScreen = false }
+                                        )
+                                    } else if (readerTarget != null) {
+                                        SurahReaderScreen(
+                                            quranViewModel = quranViewModel,
+                                            onBackClick = { quranViewModel.closeReader() }
+                                        )
+                                    } else {
+                                        // Tab content: keep clear of the status bar / cutouts and
+                                        // cap the reading width on tablets so cards don't over-stretch.
+                                        Box(
+                                            modifier = Modifier
+                                                .fillMaxSize()
+                                                .windowInsetsPadding(WindowInsets.safeDrawing.only(contentInsetSides)),
+                                            contentAlignment = Alignment.TopCenter
+                                        ) {
+                                            Box(
+                                                modifier = Modifier
+                                                    .fillMaxHeight()
+                                                    .widthIn(max = 840.dp)
+                                                    .fillMaxWidth()
+                                            ) {
+                                                    when (destination) {
+                                                        NavigationDestination.HOME -> HomeScreen(
+                                                            quranViewModel = quranViewModel,
+                                                            salahViewModel = salahViewModel,
+                                                            hadithViewModel = hadithViewModel,
+                                                            onNavigateToQuran = { currentDestination = NavigationDestination.QURAN },
+                                                            onNavigateToSalah = { currentDestination = NavigationDestination.SALAH },
+                                                            onNavigateToQibla = { isShowingQiblaScreen = true },
+                                                            onNavigateToHadith = { currentDestination = NavigationDestination.HADITH },
+                                                            onNavigateToBookmarks = { currentDestination = NavigationDestination.BOOKMARKS },
+                                                            onOpenSurah = { surahNum, ayahNum ->
+                                                                quranViewModel.openSurah(surahNum, ayahNum)
+                                                            }
+                                                        )
+                                                        NavigationDestination.QURAN -> QuranScreen(
+                                                            quranViewModel = quranViewModel,
+                                                            onOpenSurah = { surahNum, ayahNum ->
+                                                                quranViewModel.openSurah(surahNum, ayahNum)
+                                                            },
+                                                            onOpenJuz = { juzNum ->
+                                                                quranViewModel.openJuz(juzNum)
+                                                            }
+                                                        )
+                                                        NavigationDestination.HADITH -> HadithScreen(
+                                                            viewModel = hadithViewModel
+                                                        )
+                                                        NavigationDestination.SALAH -> SalahScreen(
+                                                            salahViewModel = salahViewModel,
+                                                            mosqueViewModel = mosqueViewModel,
+                                                            profileViewModel = profileViewModel,
+                                                            onNavigateToQibla = { isShowingQiblaScreen = true }
+                                                        )
+                                                        NavigationDestination.BOOKMARKS -> BookmarksScreen(
+                                                            quranViewModel = quranViewModel,
+                                                            onOpenSurah = { surahNum, ayahNum ->
+                                                                quranViewModel.openSurah(surahNum, ayahNum)
+                                                            }
+                                                        )
+                                                        NavigationDestination.PROFILE -> ProfileScreen(
+                                                            profileViewModel = profileViewModel,
+                                                            mosqueViewModel = mosqueViewModel,
+                                                            quranViewModel = quranViewModel,
+                                                            salahViewModel = salahViewModel
+                                                        )
+                                                    }
+                                                }
+                                            }
                                         }
-                                    )
-                                    NavigationDestination.QURAN -> QuranScreen(
-                                        quranViewModel = quranViewModel,
-                                        onOpenSurah = { surahNum, ayahNum ->
-                                            quranViewModel.openSurah(surahNum, ayahNum)
-                                        },
-                                        onOpenJuz = { juzNum ->
-                                            quranViewModel.openJuz(juzNum)
-                                        }
-                                    )
-                                    NavigationDestination.HADITH -> HadithScreen(
-                                        viewModel = hadithViewModel
-                                    )
-                                    NavigationDestination.SALAH -> SalahScreen(
-                                        salahViewModel = salahViewModel,
-                                        mosqueViewModel = mosqueViewModel,
-                                        profileViewModel = profileViewModel,
-                                        onNavigateToQibla = { isShowingQiblaScreen = true }
-                                    )
-                                    NavigationDestination.BOOKMARKS -> BookmarksScreen(
-                                        quranViewModel = quranViewModel,
-                                        onOpenSurah = { surahNum, ayahNum ->
-                                            quranViewModel.openSurah(surahNum, ayahNum)
-                                        }
-                                    )
-                                    NavigationDestination.PROFILE -> ProfileScreen(
-                                        profileViewModel = profileViewModel,
-                                        mosqueViewModel = mosqueViewModel,
-                                        quranViewModel = quranViewModel,
-                                        salahViewModel = salahViewModel
-                                    )
+                                    }
                                 }
                             }
                         }
@@ -356,5 +386,117 @@ class MainActivity : ComponentActivity() {
         if (::audioPlayer.isInitialized) {
             audioPlayer.stop()
         }
+    }
+}
+
+/**
+ * Caps very large system font scales so fixed-height cards, prayer rows and the
+ * bottom navigation stay legible instead of clipping. Normal scales are untouched.
+ */
+@Composable
+private fun ResponsiveFontScale(content: @Composable () -> Unit) {
+    val density = LocalDensity.current
+    if (density.fontScale > MAX_FONT_SCALE) {
+        CompositionLocalProvider(
+            LocalDensity provides Density(density.density, MAX_FONT_SCALE),
+            content = content
+        )
+    } else {
+        content()
+    }
+}
+
+private const val MAX_FONT_SCALE = 1.3f
+
+@Composable
+private fun AppBottomNavigation(
+    currentDestination: NavigationDestination,
+    showAllLabels: Boolean,
+    onSelect: (NavigationDestination) -> Unit
+) {
+    Column {
+        HorizontalDivider(thickness = 1.dp, color = CleanMinBorder)
+        NavigationBar(
+            containerColor = MaterialTheme.colorScheme.surface,
+            tonalElevation = 0.dp
+        ) {
+            NavigationDestination.values().forEach { destination ->
+                val isSelected = currentDestination == destination
+                NavigationBarItem(
+                    selected = isSelected,
+                    onClick = { onSelect(destination) },
+                    icon = {
+                        Icon(
+                            imageVector = if (isSelected) destination.selectedIcon else destination.unselectedIcon,
+                            contentDescription = destination.title,
+                            tint = if (isSelected) CleanMinPrimary else CleanMinTextMuted
+                        )
+                    },
+                    label = {
+                        Text(
+                            text = destination.title,
+                            fontSize = 11.sp,
+                            fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Normal,
+                            color = if (isSelected) CleanMinPrimary else CleanMinTextMuted,
+                            maxLines = 1,
+                            softWrap = false
+                        )
+                    },
+                    alwaysShowLabel = showAllLabels,
+                    colors = NavigationBarItemDefaults.colors(
+                        selectedIconColor = CleanMinPrimary,
+                        unselectedIconColor = CleanMinTextMuted,
+                        indicatorColor = CleanMinPrimary.copy(alpha = 0.12f)
+                    ),
+                    modifier = Modifier.testTag("nav_tab_${destination.name.lowercase()}")
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun AppNavigationRail(
+    currentDestination: NavigationDestination,
+    onSelect: (NavigationDestination) -> Unit
+) {
+    NavigationRail(
+        containerColor = MaterialTheme.colorScheme.surface,
+        modifier = Modifier.fillMaxHeight()
+    ) {
+        Spacer(modifier = Modifier.weight(1f))
+        NavigationDestination.values().forEach { destination ->
+            val isSelected = currentDestination == destination
+            NavigationRailItem(
+                selected = isSelected,
+                onClick = { onSelect(destination) },
+                icon = {
+                    Icon(
+                        imageVector = if (isSelected) destination.selectedIcon else destination.unselectedIcon,
+                        contentDescription = destination.title,
+                        tint = if (isSelected) CleanMinPrimary else CleanMinTextMuted
+                    )
+                },
+                label = {
+                    Text(
+                        text = destination.title,
+                        fontSize = 12.sp,
+                        fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Normal,
+                        color = if (isSelected) CleanMinPrimary else CleanMinTextMuted,
+                        maxLines = 1,
+                        softWrap = false
+                    )
+                },
+                colors = NavigationRailItemDefaults.colors(
+                    selectedIconColor = CleanMinPrimary,
+                    unselectedIconColor = CleanMinTextMuted,
+                    indicatorColor = CleanMinPrimary.copy(alpha = 0.12f)
+                ),
+                modifier = Modifier
+                    .padding(vertical = 4.dp)
+                    .testTag("nav_tab_${destination.name.lowercase()}")
+            )
+        }
+        Spacer(modifier = Modifier.weight(1f))
     }
 }
