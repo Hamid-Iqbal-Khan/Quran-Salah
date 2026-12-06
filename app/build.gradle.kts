@@ -46,7 +46,11 @@ android {
       proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
       signingConfig = signingConfigs.getByName("release")
     }
-    debug { signingConfig = signingConfigs.getByName("debugConfig") }
+    debug {
+      signingConfig = signingConfigs.getByName("debugConfig")
+      // Separate app ID so this build installs alongside the original app instead of conflicting with it
+      applicationIdSuffix = ".ui"
+    }
   }
   compileOptions {
     sourceCompatibility = JavaVersion.VERSION_11

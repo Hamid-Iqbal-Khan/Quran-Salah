@@ -45,7 +45,7 @@ jobs:
       - name: Rename APK
         run: |
           mkdir -p out
-          cp app/build/outputs/apk/debug/*.apk "out/Quran-Salah-v1.0-ui-refresh.apk"
+          cp app/build/outputs/apk/debug/*.apk "out/Quran-Salah-v1.0-ui-refresh-fixed.apk"
 
       - uses: actions/upload-artifact@v4
         with:
@@ -55,7 +55,7 @@ jobs:
       - name: Publish APK as a GitHub Release
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: v1.0-ui-refresh-${{ github.run_number }}
+          tag_name: v1.0-ui-fixed-${{ github.run_number }}
           name: Quran & Salah v1.0 (UI refresh) build ${{ github.run_number }}
           body: Debug APK. Download the .apk below on your Android phone and open it to install.
           files: out/*.apk
