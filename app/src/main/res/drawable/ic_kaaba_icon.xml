@@ -1,0 +1,90 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="96dp"
+    android:height="96dp"
+    android:viewportWidth="96"
+    android:viewportHeight="96">
+
+    <!-- Golden Aura / Halo -->
+    <path
+        android:fillColor="#15D4AF37"
+        android:pathData="M48,48m-44,0a44,44 0,1 1,88 0a44,44 0,1 1,-88 0" />
+
+    <!-- Marble Base (Shadharwan) -->
+    <path
+        android:fillColor="#E0E6ED"
+        android:pathData="M48,84 L18,67 L48,51 L78,67 Z" />
+    <path
+        android:fillColor="#CBD5E1"
+        android:pathData="M18,67 L48,84 L48,88 L18,71 Z" />
+    <path
+        android:fillColor="#94A3B8"
+        android:pathData="M48,84 L78,67 L78,71 L48,88 Z" />
+
+    <!-- Kaaba Left Face (Shadowed) -->
+    <path
+        android:fillColor="#121314"
+        android:pathData="M22,34 L48,48 L48,82 L22,65 Z" />
+
+    <!-- Kaaba Right Face (Lighted) -->
+    <path
+        android:fillColor="#1E2022"
+        android:pathData="M48,48 L74,34 L74,65 L48,82 Z" />
+
+    <!-- Kaaba Roof (Top Face) -->
+    <path
+        android:fillColor="#2A2D30"
+        android:pathData="M48,18 L74,34 L48,48 L22,34 Z" />
+
+    <!-- Golden Roof Rim (Border) -->
+    <path
+        android:strokeColor="#D4AF37"
+        android:strokeWidth="1.5"
+        android:pathData="M48,18 L74,34 L48,48 L22,34 Z" />
+
+    <!-- Golden Kiswah Belt (Hizam) - Left Face -->
+    <path
+        android:fillColor="#D4AF37"
+        android:pathData="M22,41 L48,55 L48,60 L22,46 Z" />
+    <!-- Golden Kiswah Belt Inscription Highlight - Left -->
+    <path
+        android:fillColor="#FFF099"
+        android:pathData="M24,42.5 L46,54.5 L46,56.5 L24,44.5 Z" />
+
+    <!-- Golden Kiswah Belt (Hizam) - Right Face -->
+    <path
+        android:fillColor="#D4AF37"
+        android:pathData="M48,55 L74,41 L74,46 L48,60 Z" />
+    <!-- Golden Kiswah Belt Inscription Highlight - Right -->
+    <path
+        android:fillColor="#FFF099"
+        android:pathData="M50,54.5 L72,42.5 L72,44.5 L50,56.5 Z" />
+
+    <!-- Golden Door of the Kaaba (Bab al-Kaaba) on Right Face -->
+    <path
+        android:fillColor="#FFD700"
+        android:pathData="M54,58 L63,53 L63,69 L54,74 Z" />
+    <!-- Door Frame & Inner Details -->
+    <path
+        android:strokeColor="#B8860B"
+        android:strokeWidth="0.8"
+        android:pathData="M55,59 L62,55 L62,68 L55,72 Z" />
+    <path
+        android:fillColor="#B8860B"
+        android:pathData="M56,62 L61,59 L61,60 L56,63 Z" />
+    <path
+        android:fillColor="#B8860B"
+        android:pathData="M56,65 L61,62 L61,63 L56,66 Z" />
+
+    <!-- Hajar al-Aswad (Black Stone) Silver Frame at Corner -->
+    <path
+        android:fillColor="#E2E8F0"
+        android:pathData="M48,76 m-2.5,0 a2.5,2.5 0,1 1,5 0 a2.5,2.5 0,1 1,-5 0" />
+    <path
+        android:fillColor="#090A0A"
+        android:pathData="M48,76 m-1.2,0 a1.2,1.2 0,1 1,2.4 0 a1.2,1.2 0,1 1,-2.4 0" />
+
+    <!-- Golden Rain Gutter (Mizab ar-Rahmah) on Roof edge -->
+    <path
+        android:fillColor="#FFE066"
+        android:pathData="M33,24 L35,22 L37,25 L35,27 Z" />
+</vector>

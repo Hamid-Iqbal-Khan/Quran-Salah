@@ -1,0 +1,7 @@
+{
+  "name": "Quran & Salah",
+  "description": "Complete Quran with Hindi, Urdu & English translations, Ayah audio player, prayer timings, and mosque directory with multi-role management.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
+
