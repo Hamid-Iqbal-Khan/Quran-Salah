@@ -120,7 +120,11 @@ class MainActivity : ComponentActivity() {
         val quranViewModelFactory = object : ViewModelProvider.Factory {
             @Suppress("UNCHECKED_CAST")
             override fun <T : ViewModel> create(modelClass: Class<T>): T {
-                return QuranViewModel(quranRepository, audioPlayer) as T
+                return QuranViewModel(
+                    quranRepository,
+                    audioPlayer,
+                    applicationContext.getSharedPreferences("quran_favorites", MODE_PRIVATE)
+                ) as T
             }
         }
 

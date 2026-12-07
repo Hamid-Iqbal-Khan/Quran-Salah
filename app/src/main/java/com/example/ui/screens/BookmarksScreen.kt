@@ -119,6 +119,7 @@ fun BookmarksScreen(
                 items(bookmarks, key = { "${it.surahNumber}_${it.ayahNumber}" }) { bookmark ->
                     BookmarkItemCard(
                         bookmark = bookmark,
+                        surahName = quranViewModel.surahDisplayName(bookmark.surahNumber, bookmark.surahName),
                         onOpen = { onOpenSurah(bookmark.surahNumber, bookmark.ayahNumber) },
                         onDelete = { quranViewModel.removeBookmark(bookmark) }
                     )
@@ -132,6 +133,7 @@ fun BookmarksScreen(
 private fun BookmarkItemCard(
     bookmark: BookmarkEntity,
     onOpen: () -> Unit,
+    surahName: String,
     onDelete: () -> Unit
 ) {
     Card(
@@ -158,7 +160,7 @@ private fun BookmarkItemCard(
                     )
                     Spacer(modifier = Modifier.width(6.dp))
                     Text(
-                        text = "Surah ${bookmark.surahName} • Ayah ${bookmark.ayahNumber}",
+                        text = "$surahName • Ayah ${bookmark.ayahNumber}",
                         fontWeight = FontWeight.Bold,
                         fontSize = 14.sp,
                         color = CleanMinPrimary

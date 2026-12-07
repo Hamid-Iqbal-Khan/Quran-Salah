@@ -54,6 +54,8 @@ fun SurahReaderScreen(
     val context = LocalContext.current
     val coroutineScope = rememberCoroutineScope()
     val listState = rememberLazyListState()
+    val mushafListState = rememberLazyListState()
+    val pendingScrollTarget by quranViewModel.pendingScrollTarget.collectAsState()
 
     val currentTarget by quranViewModel.currentTarget.collectAsState()
     val ayahs by quranViewModel.currentAyahs.collectAsState()
@@ -90,6 +92,27 @@ fun SurahReaderScreen(
 
     // Only show the script name next to its icon when there is room (tablets / landscape)
     val showScriptLabel = LocalConfiguration.current.screenWidthDp >= 600
+
+    // Jump straight to the requested ayah (e.g. when opened from a bookmark or history)
+    LaunchedEffect(ayahs, pendingScrollTarget, isMushafPageView) {
+        val target = pendingScrollTarget ?: return@LaunchedEffect
+        if (ayahs.isEmpty()) return@LaunchedEffect
+        val ayahIndex = ayahs.indexOfFirst {
+            it.surahNumber == target.first && it.numberInSurah == target.second
+        }
+        if (ayahIndex >= 0) {
+            if (isMushafPageView) {
+                // Mushaf view: control bar + header banner (+ Bismillah except At-Tawbah), then 7 ayahs per page
+                val isTawbah = (currentTarget as? QuranReaderTarget.SurahTarget)?.surah?.number == 9
+                val headerItems = if (isTawbah) 2 else 3
+                mushafListState.scrollToItem(headerItems + ayahIndex / 7)
+            } else {
+                // Verse view: header banner + quick switch banner, then one item per ayah
+                listState.scrollToItem(2 + ayahIndex)
+            }
+        }
+        quranViewModel.consumePendingScroll()
+    }
 
     Scaffold(
         topBar = {
@@ -245,7 +268,8 @@ fun SurahReaderScreen(
                         quranViewModel.setShowTranslation(true)
                         quranViewModel.setReadingMode(QuranReadingMode.VERSE_BY_VERSE)
                     },
-                    onChangeFont = { showFontSelectionDialog = true }
+                    onChangeFont = { showFontSelectionDialog = true },
+                    listState = mushafListState
                 )
             } else {
                 // Verse-by-Verse Reader with Translations

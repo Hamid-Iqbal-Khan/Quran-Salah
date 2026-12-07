@@ -28,11 +28,57 @@ sealed class QuranReaderTarget {
 
 class QuranViewModel(
     private val quranRepository: QuranRepository,
-    val audioPlayer: AyahAudioPlayer
+    val audioPlayer: AyahAudioPlayer,
+    private val favoritesPrefs: android.content.SharedPreferences? = null
 ) : ViewModel() {
 
     val surahs: List<SurahInfo> = quranRepository.getAllSurahs()
     val juzList: List<JuzInfo> = quranRepository.getAllJuz()
+
+    // ---- Favourite Surahs / Paras (stored in SharedPreferences so the Room DB is untouched) ----
+    private val _favoriteSurahs = MutableStateFlow(loadFavorites(KEY_FAV_SURAHS))
+    val favoriteSurahs: StateFlow<Set<Int>> = _favoriteSurahs.asStateFlow()
+
+    private val _favoriteJuz = MutableStateFlow(loadFavorites(KEY_FAV_JUZ))
+    val favoriteJuz: StateFlow<Set<Int>> = _favoriteJuz.asStateFlow()
+
+    // ---- Ayah to scroll to after opening the reader (e.g. from a bookmark) ----
+    private val _pendingScrollTarget = MutableStateFlow<Pair<Int, Int>?>(null)
+    val pendingScrollTarget: StateFlow<Pair<Int, Int>?> = _pendingScrollTarget.asStateFlow()
+
+    fun consumePendingScroll() {
+        _pendingScrollTarget.value = null
+    }
+
+    fun toggleFavoriteSurah(surahNumber: Int) {
+        val updated = _favoriteSurahs.value.toMutableSet().apply {
+            if (!add(surahNumber)) remove(surahNumber)
+        }
+        _favoriteSurahs.value = updated
+        saveFavorites(KEY_FAV_SURAHS, updated)
+    }
+
+    fun toggleFavoriteJuz(juzNumber: Int) {
+        val updated = _favoriteJuz.value.toMutableSet().apply {
+            if (!add(juzNumber)) remove(juzNumber)
+        }
+        _favoriteJuz.value = updated
+        saveFavorites(KEY_FAV_JUZ, updated)
+    }
+
+    /** Real surah name for a surah number (bookmarks made while reading a Para stored the Para title). */
+    fun surahDisplayName(surahNumber: Int, fallback: String): String =
+        surahs.find { it.number == surahNumber }?.nameEnglish ?: fallback
+
+    private fun loadFavorites(key: String): Set<Int> =
+        favoritesPrefs?.getStringSet(key, emptySet())
+            ?.mapNotNull { it.toIntOrNull() }
+            ?.toSet()
+            ?: emptySet()
+
+    private fun saveFavorites(key: String, values: Set<Int>) {
+        favoritesPrefs?.edit()?.putStringSet(key, values.map { it.toString() }.toSet())?.apply()
+    }
     val availableReciters: List<QuranReciter> = QuranReciter.ALL_RECITERS
 
     val allBookmarks: StateFlow<List<BookmarkEntity>> = quranRepository.allBookmarks
@@ -108,12 +154,14 @@ class QuranViewModel(
     fun openSurah(surahNumber: Int, initialAyahNumber: Int = 1) {
         val surah = surahs.find { it.number == surahNumber } ?: return
         _currentTarget.value = QuranReaderTarget.SurahTarget(surah)
+        _pendingScrollTarget.value = if (initialAyahNumber > 1) surahNumber to initialAyahNumber else null
         loadAyahsForSurah(surahNumber)
     }
 
     fun openJuz(juzNumber: Int) {
         val juz = juzList.find { it.juzNumber == juzNumber } ?: return
         _currentTarget.value = QuranReaderTarget.JuzTarget(juz)
+        _pendingScrollTarget.value = null
         loadAyahsForJuz(juzNumber)
     }
 
@@ -174,7 +222,11 @@ class QuranViewModel(
 
     fun toggleBookmark(ayah: Ayah, surahName: String) {
         viewModelScope.launch {
-            quranRepository.toggleBookmark(ayah, surahName, currentUserId = _currentUserId.value)
+            quranRepository.toggleBookmark(
+                ayah,
+                surahDisplayName(ayah.surahNumber, surahName),
+                currentUserId = _currentUserId.value
+            )
         }
     }
 
@@ -259,5 +311,10 @@ class QuranViewModel(
     override fun onCleared() {
         super.onCleared()
         audioPlayer.stop()
+    }
+
+    private companion object {
+        const val KEY_FAV_SURAHS = "favorite_surahs"
+        const val KEY_FAV_JUZ = "favorite_juz"
     }
 }
