@@ -20,7 +20,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -87,6 +89,9 @@ fun SurahReaderScreen(
     // When translations are disabled or readingMode is MUSHAF_PAGE, display the full continuous Mushaf page
     val isMushafPageView = !showTranslation || readingMode == QuranReadingMode.MUSHAF_PAGE
 
+    // Only show the script name next to its icon when there is room (tablets / landscape)
+    val showScriptLabel = LocalConfiguration.current.screenWidthDp >= 600
+
     Scaffold(
         topBar = {
             TopAppBar(
@@ -95,14 +100,19 @@ fun SurahReaderScreen(
                         Text(
                             text = surahTitle,
                             style = MaterialTheme.typography.titleMedium,
-                            fontWeight = FontWeight.Bold
+                            fontWeight = FontWeight.Bold,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
                         )
                         if (surahArabicTitle.isNotBlank()) {
                             Text(
                                 text = surahArabicTitle,
-                                fontSize = 12.sp,
+                                fontSize = 13.sp,
+                                lineHeight = 18.sp,
                                 color = CleanMinPrimary,
-                                fontWeight = FontWeight.Bold
+                                fontWeight = FontWeight.Bold,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
                             )
                         }
                     }
@@ -139,6 +149,8 @@ fun SurahReaderScreen(
                                 tint = CleanMinPrimary,
                                 modifier = Modifier.size(16.dp)
                             )
+                            // On phones keep only the icon so the surah name has room
+                            if (showScriptLabel) {
                             Spacer(modifier = Modifier.width(4.dp))
                             Text(
                                 text = when (selectedArabicFont) {
@@ -149,8 +161,11 @@ fun SurahReaderScreen(
                                 },
                                 fontSize = 11.sp,
                                 fontWeight = FontWeight.Bold,
-                                color = CleanMinPrimary
+                                color = CleanMinPrimary,
+                                maxLines = 1,
+                                softWrap = false
                             )
+                            }
                         }
                     }
 

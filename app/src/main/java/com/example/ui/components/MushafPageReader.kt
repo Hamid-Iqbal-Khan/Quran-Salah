@@ -846,7 +846,7 @@ private fun TranslationSnippet(
             fontSize = 13.sp,
             lineHeight = 18.sp,
             color = CleanMinTextSecondary,
-            textAlign = if (isRtl) TextAlign.End else TextAlign.Start,
+            textAlign = if (isRtl) TextAlign.Right else TextAlign.Start,
             modifier = Modifier.fillMaxWidth(),
             style = if (isRtl) MaterialTheme.typography.bodySmall.copy(textDirection = TextDirection.Rtl)
             else MaterialTheme.typography.bodySmall

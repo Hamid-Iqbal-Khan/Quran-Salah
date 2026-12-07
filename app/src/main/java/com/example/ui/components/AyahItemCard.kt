@@ -194,7 +194,7 @@ fun AyahItemCard(
                 fontSize = arabicFontSize.sp,
                 lineHeight = (arabicFontSize * 1.7f).sp,
                 fontWeight = FontWeight.Normal,
-                textAlign = TextAlign.End,
+                textAlign = TextAlign.Right,
                 color = MaterialTheme.colorScheme.onSurface,
                 modifier = Modifier
                     .fillMaxWidth()
@@ -303,7 +303,7 @@ private fun TranslationBlock(
             fontSize = fontSize.sp,
             lineHeight = (fontSize * 1.4f).sp,
             color = color,
-            textAlign = if (isRtl) TextAlign.End else TextAlign.Start,
+            textAlign = if (isRtl) TextAlign.Right else TextAlign.Start,
             modifier = Modifier.fillMaxWidth(),
             style = if (isRtl) MaterialTheme.typography.bodyMedium.copy(textDirection = TextDirection.Rtl)
             else MaterialTheme.typography.bodyMedium

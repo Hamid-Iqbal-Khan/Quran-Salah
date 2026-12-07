@@ -122,19 +122,19 @@ fun HadithScreen(
                     ) {
                         Column(modifier = Modifier.weight(1f).padding(end = 8.dp)) {
                             Text(
-                                text = "Hadith Collection",
+                                text = "Hadith",
                                 style = MaterialTheme.typography.titleLarge,
                                 fontWeight = FontWeight.Bold,
                                 color = MaterialTheme.colorScheme.primary,
                                 maxLines = 1,
-                                softWrap = false
+                                overflow = TextOverflow.Ellipsis
                             )
                             Text(
                                 text = "صحیح بخاری و صحیح مسلم مع اردو ترجمہ",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 maxLines = 1,
-                                softWrap = false
+                                overflow = TextOverflow.Ellipsis
                             )
                         }
 
@@ -699,8 +699,12 @@ fun DailyHadithHighlightCard(
                     Text(
                         text = "Narrated by ${hadith.narrator.name}",
                         fontSize = 11.sp,
+                        lineHeight = 15.sp,
                         fontWeight = FontWeight.Medium,
-                        color = MaterialTheme.colorScheme.onSurface
+                        color = MaterialTheme.colorScheme.onSurface,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f, fill = false)
                     )
                     Spacer(modifier = Modifier.width(4.dp))
                     Icon(
@@ -720,7 +724,7 @@ fun DailyHadithHighlightCard(
                 fontFamily = FontFamily.Serif,
                 fontSize = 20.sp,
                 lineHeight = 36.sp,
-                textAlign = TextAlign.End,
+                textAlign = TextAlign.Right,
                 color = MaterialTheme.colorScheme.primary,
                 style = MaterialTheme.typography.bodyLarge.copy(textDirection = TextDirection.Rtl),
                 modifier = Modifier.fillMaxWidth()
@@ -761,7 +765,11 @@ fun DailyHadithHighlightCard(
                             Text(
                                 text = "${hadith.bookNameUrdu} • حدیث ${hadith.hadithNumber}",
                                 fontSize = 11.sp,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                textAlign = TextAlign.End,
+                                modifier = Modifier.weight(1f).padding(start = 8.dp)
                             )
                         }
                         Spacer(modifier = Modifier.height(6.dp))
@@ -838,7 +846,10 @@ fun DailyHadithHighlightCard(
                     text = hadith.reference,
                     fontSize = 11.sp,
                     fontWeight = FontWeight.SemiBold,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f).padding(end = 8.dp)
                 )
 
                 Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -975,15 +986,21 @@ fun HadithItemCard(
                     Text(
                         text = "Narrated by ${hadith.narrator.name}",
                         fontSize = 11.sp,
+                        lineHeight = 15.sp,
                         fontWeight = FontWeight.Medium,
-                        color = MaterialTheme.colorScheme.onSurface
+                        color = MaterialTheme.colorScheme.onSurface,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f, fill = false)
                     )
                     Spacer(modifier = Modifier.width(4.dp))
                     Text(
                         text = "• View Bio",
                         fontSize = 10.sp,
                         color = MaterialTheme.colorScheme.primary,
-                        fontWeight = FontWeight.Bold
+                        fontWeight = FontWeight.Bold,
+                        maxLines = 1,
+                        softWrap = false
                     )
                 }
             }
@@ -996,7 +1013,7 @@ fun HadithItemCard(
                 fontFamily = FontFamily.Serif,
                 fontSize = 20.sp,
                 lineHeight = 36.sp,
-                textAlign = TextAlign.End,
+                textAlign = TextAlign.Right,
                 color = MaterialTheme.colorScheme.primary,
                 style = MaterialTheme.typography.bodyLarge.copy(textDirection = TextDirection.Rtl),
                 modifier = Modifier.fillMaxWidth()
@@ -1038,7 +1055,11 @@ fun HadithItemCard(
                                 text = "${hadith.bookNameUrdu} • حدیث نمبر ${hadith.hadithNumber}",
                                 fontSize = 11.sp,
                                 fontWeight = FontWeight.Medium,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                textAlign = TextAlign.End,
+                                modifier = Modifier.weight(1f).padding(start = 8.dp)
                             )
                         }
                         Spacer(modifier = Modifier.height(6.dp))
@@ -1146,7 +1167,10 @@ fun HadithItemCard(
                     text = hadith.reference,
                     fontSize = 11.sp,
                     fontWeight = FontWeight.SemiBold,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f).padding(end = 8.dp)
                 )
 
                 Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
