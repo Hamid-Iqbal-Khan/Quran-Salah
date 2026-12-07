@@ -71,7 +71,6 @@ fun SurahReaderScreen(
 
     var showFontDialog by remember { mutableStateOf(false) }
     var showFontSelectionDialog by remember { mutableStateOf(false) }
-    var showLanguageMenu by remember { mutableStateOf(false) }
     var showReciterSheet by remember { mutableStateOf(false) }
 
     val surahTitle = when (val t = currentTarget) {
@@ -179,118 +178,6 @@ fun SurahReaderScreen(
                             contentDescription = if (isMushafPageView) "Switch to Verse View" else "Switch to Mushaf Page View",
                             tint = if (isMushafPageView) CleanMinPrimary else MaterialTheme.colorScheme.onSurfaceVariant
                         )
-                    }
-
-                    // Translation Filter Toggle / Selector
-                    Box {
-                        IconButton(
-                            onClick = { showLanguageMenu = true },
-                            modifier = Modifier.testTag("language_selector_btn")
-                        ) {
-                            Badge(
-                                containerColor = if (showTranslation) CleanMinPrimary else Color.Gray,
-                                modifier = Modifier.offset(x = 10.dp, y = (-8).dp)
-                            ) {
-                                Text(
-                                    text = if (showTranslation) "ON" else "OFF",
-                                    fontSize = 8.sp,
-                                    fontWeight = FontWeight.Bold,
-                                    color = Color.White
-                                )
-                            }
-                            Icon(
-                                imageVector = if (showTranslation) Icons.Filled.Translate else Icons.Outlined.Translate,
-                                contentDescription = "Translation Settings",
-                                tint = if (showTranslation) CleanMinPrimary else MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                        }
-                        DropdownMenu(
-                            expanded = showLanguageMenu,
-                            onDismissRequest = { showLanguageMenu = false }
-                        ) {
-                            // Quick Filter: Read Arabic Only / Toggle Translation
-                            DropdownMenuItem(
-                                text = {
-                                    Column {
-                                        Text(
-                                            text = if (showTranslation) "Hide Translations (Mushaf Page)" else "Show Translations (Verse Cards)",
-                                            fontWeight = FontWeight.Bold
-                                        )
-                                        Text(
-                                            text = if (showTranslation) "Read full page Quran in pure Arabic" else "Enable English, Urdu, or Hindi",
-                                            fontSize = 11.sp,
-                                            color = CleanMinTextMuted
-                                        )
-                                    }
-                                },
-                                onClick = {
-                                    quranViewModel.toggleTranslation()
-                                    showLanguageMenu = false
-                                },
-                                leadingIcon = {
-                                    Icon(
-                                        imageVector = if (showTranslation) Icons.Filled.VisibilityOff else Icons.Filled.Visibility,
-                                        contentDescription = null,
-                                        tint = CleanMinPrimary
-                                    )
-                                }
-                            )
-
-                            HorizontalDivider()
-
-                            DropdownMenuItem(
-                                text = { Text("English (Saheeh)") },
-                                onClick = {
-                                    quranViewModel.setShowTranslation(true)
-                                    quranViewModel.setLanguage(TranslationLanguage.ENGLISH)
-                                    showLanguageMenu = false
-                                },
-                                leadingIcon = {
-                                    if (showTranslation && selectedLanguage == TranslationLanguage.ENGLISH) {
-                                        Icon(Icons.Filled.Check, contentDescription = null, tint = CleanMinPrimary)
-                                    }
-                                }
-                            )
-                            DropdownMenuItem(
-                                text = { Text("हिंदी (Hindi)") },
-                                onClick = {
-                                    quranViewModel.setShowTranslation(true)
-                                    quranViewModel.setLanguage(TranslationLanguage.HINDI)
-                                    showLanguageMenu = false
-                                },
-                                leadingIcon = {
-                                    if (showTranslation && selectedLanguage == TranslationLanguage.HINDI) {
-                                        Icon(Icons.Filled.Check, contentDescription = null, tint = CleanMinPrimary)
-                                    }
-                                }
-                            )
-                            DropdownMenuItem(
-                                text = { Text("اردو (Urdu)") },
-                                onClick = {
-                                    quranViewModel.setShowTranslation(true)
-                                    quranViewModel.setLanguage(TranslationLanguage.URDU)
-                                    showLanguageMenu = false
-                                },
-                                leadingIcon = {
-                                    if (showTranslation && selectedLanguage == TranslationLanguage.URDU) {
-                                        Icon(Icons.Filled.Check, contentDescription = null, tint = CleanMinPrimary)
-                                    }
-                                }
-                            )
-                            DropdownMenuItem(
-                                text = { Text("All 3 Languages (Trilingual)") },
-                                onClick = {
-                                    quranViewModel.setShowTranslation(true)
-                                    quranViewModel.setLanguage(TranslationLanguage.ALL_THREE)
-                                    showLanguageMenu = false
-                                },
-                                leadingIcon = {
-                                    if (showTranslation && selectedLanguage == TranslationLanguage.ALL_THREE) {
-                                        Icon(Icons.Filled.Check, contentDescription = null, tint = CleanMinPrimary)
-                                    }
-                                }
-                            )
-                        }
                     }
 
                     // Reciter Selection Control
