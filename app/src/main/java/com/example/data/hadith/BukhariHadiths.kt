@@ -51,7 +51,7 @@ object BukhariHadiths {
                 matnArabic = "قَالَ رَسُولُ اللَّهِ ﷺ: «بُنِيَ الإِسْلاَمُ عَلَى خَمْسٍ: شَهَادَةِ أَنْ لاَ إِلَهَ إِلاَّ اللَّهُ وَأَنَّ مُحَمَّدًا رَسُولُ اللَّهِ، وَإِقَامِ الصَّلاَةِ، وَإِيتَاءِ الزَّكَاةِ، وَالحَجِّ، وَصَوْمِ رَمَضَانَ».",
                 translationEnglish = "The Messenger of Allah ﷺ said: 'Islam is built upon five pillars: Testifying that none has the right to be worshipped but Allah and that Muhammad is the Messenger of Allah, establishing the prayer, giving Zakat, performing Hajj, and fasting Ramadan.'",
                 translationUrdu = "رسول اللہ ﷺ نے فرمایا: 'اسلام کی بنیاد پانچ ستونوں پر رکھی گئی ہے: اس بات کی گواہی دینا کہ اللہ کے سوا کوئی معبود نہیں اور محمد ﷺ اللہ کے رسول ہیں، نماز قائم کرنا، زکوٰۃ ادا کرنا، حج کرنا، اور رمضان کے روزے رکھنا۔'",
-                translationHindi = "रसूलुल्लाह ﷺ ने फ़रमाया: 'इस्लाम की बुनियाद पाँच सुतूनों (स्तंभों) पर है: इस बात की गवाही देना कि अल्लाह के सिवा कोई माबूद नहीं और मुहम्मद ﷺ अल्लाह के रसूल हैं, नमाज़ क़ायم करना, ज़कात अदा करना, हज करना और रमज़ान के रोज़े रखना।'",
+                translationHindi = "रसूलुल्लाह ﷺ ने फ़रमाया: 'इस्लाम की बुनियाद पाँच चीज़ों पर है: इस बात की गवाही देना कि अल्लाह के सिवा कोई माबूद नहीं और मुहम्मद ﷺ अल्लाह के रसूल हैं, नमाज़ क़ायम करना, ज़कात अदा करना, हज करना और रमज़ान के रोज़े रखना।'",
                 grade = "Sahih (Authentic - Muttafaq 'Alayh)",
                 reference = "Sahih al-Bukhari 8, Book 2, Hadith 1",
                 explanation = "Outlines the definitive five practical pillars upholding the spiritual structure of a Muslim's entire life."
@@ -90,11 +90,11 @@ object BukhariHadiths {
                 chapterArabic = "كتاب العلم",
                 chapterUrdu = "کتاب علم",
                 category = HadithCategory.KNOWLEDGE,
-                narrator = narrators["abu_hurayrah"]!!,
-                matnArabic = "قَالَ رَسُولُ اللَّهِ ﷺ: «مَنْ يُرِدِ اللَّهُ بِهِ خَيْرًا يُفَقِّهْهُ فِي الدِّينِ، وَإِنَّمَا أَنَا قَاسِمٌ وَاللَّهُ يُعْطِي».",
-                translationEnglish = "The Messenger of Allah ﷺ said: 'Whoever Allah wills good for, He grants him deep comprehension and understanding of the Religion. I am only a distributor, and Allah is the Giver.'",
-                translationUrdu = "رسول اللہ ﷺ نے فرمایا: 'اللہ جس کے ساتھ خیر اور بھلائی کا ارادہ فرماتا ہے، اسے دین کی گہری سمجھ عطا فرما دیتا ہے۔ اور میں تو صرف تقسیم کرنے والا ہوں، جبکہ دینے والی ذات صرف اللہ کی ہے۔'",
-                translationHindi = "रसूलुल्लाह ﷺ ने फ़रमाया: 'अल्लाह जिसके साथ भलाई का इरादा फ़रमाता है, उसे दीन की गहरी समझ अता कर देता है। और मैं तो सिर्फ़ बाँटने वाला हूँ, जबकि देने वाला केवल अल्लाह है।'",
+                narrator = narrators["muawiya"]!!,
+                matnArabic = "سَمِعْتُ النَّبِيَّ ﷺ يَقُولُ: «مَنْ يُرِدِ اللَّهُ بِهِ خَيْرًا يُفَقِّهْهُ فِي الدِّينِ، وَإِنَّمَا أَنَا قَاسِمٌ وَاللَّهُ يُعْطِي، وَلَنْ تَزَالَ هَذِهِ الأُمَّةُ قَائِمَةً عَلَى أَمْرِ اللَّهِ، لاَ يَضُرُّهُمْ مَنْ خَالَفَهُمْ، حَتَّى يَأْتِيَ أَمْرُ اللَّهِ».",
+                translationEnglish = "I heard the Prophet ﷺ say: 'If Allah wants good for a person, He gives him understanding of the religion. I am only a distributor, and Allah is the Giver. And this Ummah will remain steadfast upon the command of Allah; those who oppose them will not harm them until the command of Allah comes.'",
+                translationUrdu = "میں نے نبی کریم ﷺ کو فرماتے ہوئے سنا: 'اللہ جس کے ساتھ بھلائی کا ارادہ فرماتا ہے اسے دین کی سمجھ عطا فرما دیتا ہے۔ میں تو صرف تقسیم کرنے والا ہوں اور دینے والا اللہ ہے۔ اور یہ امت ہمیشہ اللہ کے حکم پر قائم رہے گی، ان کی مخالفت کرنے والے انہیں کوئی نقصان نہیں پہنچا سکیں گے، یہاں تک کہ اللہ کا حکم آ جائے۔'",
+                translationHindi = "मैंने नबी करीम ﷺ को फ़रमाते हुए सुना: 'अल्लाह जिसके साथ भलाई का इरादा फ़रमाता है उसे दीन की समझ अता कर देता है। मैं तो सिर्फ़ बाँटने वाला हूँ और देने वाला अल्लाह है। और यह उम्मत हमेशा अल्लाह के हुक्म पर क़ायम रहेगी, इनकी मुख़ालफ़त करने वाले इन्हें कोई नुक़सान नहीं पहुँचा सकेंगे, यहाँ तक कि अल्लाह का हुक्म आ जाए।'",
                 grade = "Sahih (Authentic - Muttafaq 'Alayh)",
                 reference = "Sahih al-Bukhari 71, Book 3, Hadith 13",
                 explanation = "Highlights that the greatest divine blessing a servant can receive in this world is deep insight into the Holy Quran and Sunnah."
@@ -115,8 +115,8 @@ object BukhariHadiths {
                 narrator = narrators["abu_hurayrah"]!!,
                 matnArabic = "قَالَ رَسُولُ اللَّهِ ﷺ: «لاَ تُقْبَلُ صَلاَةُ مَنْ أَحْدَثَ حَتَّى يَتَوَضَّأَ».",
                 translationEnglish = "The Messenger of Allah ﷺ said: 'The prayer of a person who does Hadath (ritual impurity) will not be accepted until he performs ablution.'",
-                translationUrdu = "رسول اللہ ﷺ نے فرمایا: 'جب تم میں سے کسی کو بے وضو ہونے کی حالت پیش آ جائے، تو اس کی نماز اس وقت تک قبول نہیں کی جاتی جب تک کہ وہ دوبارہ وضو نہ کر لے۔'",
-                translationHindi = "रसूलुल्लाह ﷺ ने फ़रमाया: 'जब तुम में से किसी का वुज़ू टूट जाए, तो उसकी नमाज़ उस वक़्त तक क़बूल नहीं होती जब तक वह दोबारा वुज़ू न कर ले।'",
+                translationUrdu = "رسول اللہ ﷺ نے فرمایا: 'جو شخص بے وضو ہو جائے اس کی نماز قبول نہیں ہوتی جب تک کہ وہ وضو نہ کر لے۔'",
+                translationHindi = "रसूलुल्लाह ﷺ ने फ़रमाया: 'जिस शख़्स का वुज़ू टूट जाए उसकी नमाज़ क़बूल नहीं होती जब तक कि वह वुज़ू न कर ले।'",
                 grade = "Sahih (Authentic - Muttafaq 'Alayh)",
                 reference = "Sahih al-Bukhari 135, Book 4, Hadith 2",
                 explanation = "Reiterates that ritual cleanliness (Taharah) is an indispensable prerequisite for standing before Allah in prayer."
@@ -138,7 +138,7 @@ object BukhariHadiths {
                 matnArabic = "أَرَأَيْتُمْ لَوْ أَنَّ نَهْرًا بِبَابِ أَحَدِكُمْ يَغْتَسِلُ فِيهِ كُلَّ يَوْمٍ خَمْسًا، مَا تَقُولُونَ يَبْقَى مِنْ دَرَنِهِ؟ قَالُوا: لاَ يَبْقَى مِنْ دَرَنِهِ شَيْءٌ. قَالَ: «فَذَلِكَ مَثَلُ الصَّلَوَاتِ الخَمْسِ، يَمْحُو اللَّهُ بِهَا الخَطَايَا».",
                 translationEnglish = "The Prophet ﷺ asked: 'If there was a river at the door of one of you in which he bathed five times every day, would any dirt remain on him?' They said: 'No dirt would remain.' He said: 'That is the parable of the five prayers by which Allah wipes away sins.'",
                 translationUrdu = "نبی کریم ﷺ نے فرمایا: 'بھلا بتاؤ اگر تم میں سے کسی کے دروازے پر نہر بہتی ہو جس میں وہ روزانہ پانچ بار نہاتا ہو، تو کیا اس کے جسم پر کوئی میل باقی رہے گا؟' صحابہ نے عرض کیا: 'کچھ بھی میل باقی نہیں رہے گا۔' آپ ﷺ نے فرمایا: 'یہی مثال پانچوں نمازوں کی ہے، اللہ ان کے ذریعے گناہوں کو مٹا دیتا ہے۔'",
-                translationHindi = "नबी करीم ﷺ ने पूछा: 'बताओ अगर तुम में से किसी के दरवाज़े पर नहर हो जिसमें वह रोज़ाना पाँच बार नहाता हो, तो क्या कोई मैल बाक़ी रहेगा?' सहाबा ने कहा: 'कोई मैल बाक़ी नहीं रहेगा।' फ़रमाया: 'यही मिसाल पाँचों नमाज़ों की है, अल्लाह इनके ज़रिए गुनाह मिटा देता है।'",
+                translationHindi = "नबी करीम ﷺ ने पूछा: 'बताओ अगर तुम में से किसी के दरवाज़े पर नहर हो जिसमें वह रोज़ाना पाँच बार नहाता हो, तो क्या उस पर कोई मैल बाक़ी रहेगा?' सहाबा ने कहा: 'कोई मैल बाक़ी नहीं रहेगा।' आप ﷺ ने फ़रमाया: 'यही मिसाल पाँचों नमाज़ों की है, अल्लाह इनके ज़रिए गुनाहों को मिटा देता है।'",
                 grade = "Sahih (Authentic - Muttafaq 'Alayh)",
                 reference = "Sahih al-Bukhari 528, Book 9, Hadith 6",
                 explanation = "Illustrates the spiritual cleansing achieved through the regular observance of the five daily prayers."
@@ -159,7 +159,7 @@ object BukhariHadiths {
                 matnArabic = "قَالَ رَسُولُ اللَّهِ ﷺ: «صَلاَةُ الجَمَاعَةِ تَفْضُلُ صَلاَةَ الفَذِّ بِسَبْعٍ وَعِشْرِينَ دَرَجَةً».",
                 translationEnglish = "The Messenger of Allah ﷺ said: 'Prayer in congregation (Jama'ah) is twenty-seven degrees superior to prayer prayed alone.'",
                 translationUrdu = "رسول اللہ ﷺ نے فرمایا: 'باجماعت نماز اکیلے پڑھی جانے والی نماز پر ستائیس درجے زیادہ فضیلت رکھتی ہے۔'",
-                translationHindi = "रसूलुल्लाह ﷺ ने फ़रमाया: 'बा-जमाअत (सामूहिक) नमाज़ अकेले पढ़ी जाने والی नमाज़ से सत्ताईस गुना ज़्यादा फ़ज़ीलत रखती है।'",
+                translationHindi = "रसूलुल्लाह ﷺ ने फ़रमाया: 'बा-जमाअत नमाज़ अकेले पढ़ी जाने वाली नमाज़ से सत्ताईस दर्जे ज़्यादा फ़ज़ीलत रखती है।'",
                 grade = "Sahih (Authentic - Muttafaq 'Alayh)",
                 reference = "Sahih al-Bukhari 645, Book 10, Hadith 42",
                 explanation = "Encourages praying in the local community mosque with the congregation to earn 27-fold spiritual rewards."
@@ -178,13 +178,13 @@ object BukhariHadiths {
                 chapterUrdu = "کتاب زکوٰۃ",
                 category = HadithCategory.CHARITY_SADAQAH,
                 narrator = narrators["adi_ibn_hatim"] ?: narrators["abu_hurayrah"]!!,
-                matnArabic = "قَالَ النَّبِيُّ ﷺ: «اتَّقُوا النَّارَ وَلَوْ بِشِقِّ تَمْرَةٍ، فَمَنْ لَمْ يَجِدْ فَبِكَلِمَةٍ طَيِّبَةٍ».",
-                translationEnglish = "The Prophet ﷺ said: 'Guard yourselves against the Fire even with half a date in charity, and if you cannot find even that, then with a good and kind word.'",
-                translationUrdu = "نبی کریم ﷺ نے فرمایا: 'جہنم کی آگ سے بچو خواہ کھجور کے ایک ٹکڑے ہی کے صدقے کے ذریعے ہو، اور جس کے پاس یہ بھی نہ ہو تو وہ اچھی اور شیریں بات کہہ کر آگ سے بچے۔'",
-                translationHindi = "नबी करीम ﷺ ने फ़रमाया: 'जहन्नम की आग से बचो चाहे खजूर के आधे टुकड़े ही का सदक़ा देकर हो, और जिसे यह भी न मिले तो वह अच्छी बात बोलकर ही बच जाए।'",
+                matnArabic = "سَمِعْتُ رَسُولَ اللَّهِ ﷺ يَقُولُ: «اتَّقُوا النَّارَ وَلَوْ بِشِقِّ تَمْرَةٍ».",
+                translationEnglish = "I heard the Messenger of Allah ﷺ say: 'Save yourselves from the Fire, even if it is by giving half a date in charity.'",
+                translationUrdu = "میں نے رسول اللہ ﷺ کو فرماتے ہوئے سنا: 'جہنم کی آگ سے بچو، خواہ کھجور کا ایک ٹکڑا (صدقہ) دے کر ہی کیوں نہ ہو۔'",
+                translationHindi = "मैंने रसूलुल्लाह ﷺ को फ़रमाते हुए सुना: 'जहन्नम की आग से बचो, चाहे खजूर का एक टुकड़ा (सदक़ा) देकर ही क्यों न हो।'",
                 grade = "Sahih (Authentic - Muttafaq 'Alayh)",
                 reference = "Sahih al-Bukhari 1417, Book 24, Hadith 21",
-                explanation = "Teaches that no charitable act is trivial in the sight of Allah; even a smiling face or sincere comforting phrase shields from retribution."
+                explanation = "Teaches that no charitable act is trivial in the sight of Allah — even half a date given sincerely can shield a person from the Fire."
             ),
 
             // --- CHAPTER 30: FASTING (AS-SAWM) ---
@@ -200,10 +200,10 @@ object BukhariHadiths {
                 chapterUrdu = "کتاب روزہ",
                 category = HadithCategory.FASTING_RAMADAN,
                 narrator = narrators["abu_hurayrah"]!!,
-                matnArabic = "قَالَ رَسُولُ اللَّهِ ﷺ: «مَنْ صَامَ رَمَضَانَ إِيمَانًا وَاحْتِسَابًا، غُفِرَ لَهُ مَا تَقَدَّمَ مِنْ ذَنْبِهِ».",
-                translationEnglish = "The Messenger of Allah ﷺ said: 'Whoever fasts Ramadan out of sincere faith and in the hope of divine reward, all his previous sins will be forgiven.'",
-                translationUrdu = "رسول اللہ ﷺ نے فرمایا: 'جس نے رمضان کا روزہ ایمان کے تقاضے اور ثواب کی خالص نیت کے ساتھ رکھا، اس کے پچھلے تمام گناہ معاف کر دیے جاتے ہیں۔'",
-                translationHindi = "रसूलुल्लाह ﷺ ने फ़रमाया: 'जिसने रमज़ान के रोज़े ईमान और सवाब की ख़ालिस नीयत से रखे, उसके पिछले सारे गुनाह माफ़ कर दिए जाएँगे।'",
+                matnArabic = "عَنِ النَّبِيِّ ﷺ قَالَ: «مَنْ قَامَ لَيْلَةَ الْقَدْرِ إِيمَانًا وَاحْتِسَابًا غُفِرَ لَهُ مَا تَقَدَّمَ مِنْ ذَنْبِهِ، وَمَنْ صَامَ رَمَضَانَ إِيمَانًا وَاحْتِسَابًا غُفِرَ لَهُ مَا تَقَدَّمَ مِنْ ذَنْبِهِ».",
+                translationEnglish = "The Prophet ﷺ said: 'Whoever stands (in prayer) on Laylat al-Qadr out of faith and hoping for reward, his previous sins will be forgiven; and whoever fasts Ramadan out of faith and hoping for reward, his previous sins will be forgiven.'",
+                translationUrdu = "نبی کریم ﷺ نے فرمایا: 'جو شخص شبِ قدر میں ایمان کے ساتھ اور ثواب کی نیت سے قیام کرے، اس کے پچھلے گناہ معاف کر دیے جاتے ہیں؛ اور جو رمضان کے روزے ایمان کے ساتھ اور ثواب کی نیت سے رکھے، اس کے پچھلے گناہ معاف کر دیے جاتے ہیں۔'",
+                translationHindi = "नबी करीम ﷺ ने फ़रमाया: 'जो शख़्स शबे-क़द्र में ईमान के साथ और सवाब की नीयत से क़ियाम करे, उसके पिछले गुनाह माफ़ कर दिए जाते हैं; और जो रमज़ान के रोज़े ईमान के साथ और सवाब की नीयत से रखे, उसके पिछले गुनाह माफ़ कर दिए जाते हैं।'",
                 grade = "Sahih (Authentic - Muttafaq 'Alayh)",
                 reference = "Sahih al-Bukhari 1901, Book 30, Hadith 11",
                 explanation = "Underlines that the transformative forgiveness of Ramadan is tied to steadfast faith and sincere expectation of Allah's pleasure."
@@ -212,7 +212,7 @@ object BukhariHadiths {
             // --- CHAPTER 78: GOOD MANNERS (AL-ADAB) ---
             HadithItem(
                 id = 110,
-                hadithNumber = 6018,
+                hadithNumber = 5971,
                 bookName = "Sahih al-Bukhari",
                 bookNameArabic = "صحيح البخاري",
                 bookNameUrdu = "صحیح بخاری",
@@ -268,7 +268,7 @@ object BukhariHadiths {
                 matnArabic = "قَالَ رَسُولُ اللَّهِ ﷺ: «سَيِّدُ الاِسْتِغْفَارِ أَنْ تَقُولَ: اللَّهُمَّ أَنْتَ رَبِّي لاَ إِلَهَ إِلاَّ أَنْتَ، خَلَقْتَنِي وَأَنَا عَبْدُكَ، وَأَنَا عَلَى عَهْدِكَ وَوَعْدِكَ مَا اسْتَطَعْتُ، أَعُوذُ بِكَ مِنْ شَرِّ مَا صَنَعْتُ، أَبُوءُ لَكَ بِنِعْمَتِكَ عَلَيَّ، وَأَبُوءُ لَكَ بِذَنْبِي، فَاغْفِرْ لِي فَإِنَّهُ لاَ يَغْفِرُ الذُّنُوبَ إِلاَّ أَنْتَ».",
                 translationEnglish = "The Messenger of Allah ﷺ said: 'The master invocation for seeking forgiveness (Sayyid al-Istighfar) is to say: O Allah, You are my Lord, there is no deity worthy of worship except You. You created me and I am Your servant, and I uphold Your covenant and promise as much as I am able. I seek refuge in You from the evil of what I have done. I acknowledge Your grace upon me, and I confess my sin to You, so forgive me, for none can forgive sins except You.'",
                 translationUrdu = "رسول اللہ ﷺ نے فرمایا: 'استغفار کا سردار (سید الاستغفار) یہ ہے کہ بندہ کہے: اے اللہ! تو ہی میرا رب ہے، تیرے سوا کوئی معبود نہیں، تو نے ہی مجھے پیدا کیا اور میں تیرا بندہ ہوں، اور میں اپنی استطاعت کے مطابق تیرے عہد اور وعدے پر قائم ہوں۔ میں اپنے کیے کے شر سے تیری پناہ مانگتا ہوں، میں اپنے اوپر تیری تمام نعمتوں کا اعتراف کرتا ہوں اور اپنے گناہوں کا اقرار کرتا ہوں، پس تو مجھے بخش دے، کیونکہ تیرے سوا کوئی گناہوں کو معاف نہیں کر سکتا۔'",
-                translationHindi = "रसूलुल्लाह ﷺ ने फ़रमाया: 'सैय्यदुल इस्तिग़फ़ार (तौबा का सरदार) यह दुआ है: ऐ अल्लाह! तू ही मेरा रब है, तेरे सिवा कोई माबूद नहीं, तूने ही मुझे पैदा किया और मैं तेरा बंदा हूँ... پس تو مجھے بخش دے، کیونکہ تیرے سوا کوئی گناہوں کو معاف نہیں کر سکتا۔'",
+                translationHindi = "रसूलुल्लाह ﷺ ने फ़रमाया: 'सैय्यदुल इस्तिग़फ़ार (इस्तिग़फ़ार का सरदार) यह है कि बंदा कहे: ऐ अल्लाह! तू ही मेरा रब है, तेरे सिवा कोई माबूद नहीं, तूने ही मुझे पैदा किया और मैं तेरा बंदा हूँ, और मैं अपनी ताक़त भर तेरे अहद और वादे पर क़ायम हूँ। मैं अपने किए हुए की बुराई से तेरी पनाह माँगता हूँ, मैं अपने ऊपर तेरी नेमतों का इक़रार करता हूँ और अपने गुनाह का इक़रार करता हूँ, पस तू मुझे बख़्श दे, क्योंकि तेरे सिवा कोई गुनाहों को माफ़ नहीं कर सकता।'",
                 grade = "Sahih (Authentic)",
                 reference = "Sahih al-Bukhari 6306, Book 80, Hadith 3",
                 explanation = "The Prophet ﷺ guaranteed Paradise for whoever recites this with firm conviction during the day or night and dies therein."
@@ -277,7 +277,7 @@ object BukhariHadiths {
             // --- CHAPTER 97: MONOTHEISM (AT-TAWHEED) ---
             HadithItem(
                 id = 113,
-                hadithNumber = 6407,
+                hadithNumber = 7563,
                 bookName = "Sahih al-Bukhari",
                 bookNameArabic = "صحيح البخاري",
                 bookNameUrdu = "صحیح بخاری",

@@ -124,7 +124,7 @@ fun NarratorDetailBottomSheet(
                         horizontalAlignment = Alignment.CenterHorizontally
                     ) {
                         Text(
-                            text = "~${narrator.totalNarrationsApprox}",
+                            text = if (narrator.totalNarrationsApprox > 0) "~${narrator.totalNarrationsApprox}" else "—",
                             fontWeight = FontWeight.Bold,
                             fontSize = 15.sp,
                             color = CleanMinPrimary

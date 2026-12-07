@@ -114,17 +114,17 @@ object HadithDataProvider {
         ),
         "ali" to NarratorInfo(
             id = "ali",
-            name = "Ali ibn Abi Talib (Bab al-Ilm)",
+            name = "Ali ibn Abi Talib",
             nameArabic = "أمير المؤمنين علي بن أبي طالب",
             honorific = "رضي الله عنه وكرم الله وجهه",
-            title = "The Fourth Caliph • Gate of Knowledge",
-            titleArabic = "رابع الخلفاء الراشدين وباب مدينة العلم",
+            title = "The Fourth Caliph • Amir al-Mu'minin",
+            titleArabic = "رابع الخلفاء الراشدين",
             biography = "Cousin and son-in-law of the Prophet ﷺ, husband of Fatima az-Zahra, and father of al-Hasan and al-Husayn. The first youth to accept Islam. Renowned for unparalleled courage, profound eloquence, and deep judicial wisdom.",
             totalNarrationsApprox = 586,
             deathYearHijri = 40,
             burialPlace = "Najaf, Iraq",
             keyVirtues = listOf(
-                "The Prophet ﷺ said: 'I am the city of knowledge and Ali is its gate'",
+                "The Prophet ﷺ said to him: 'You are to me as Harun was to Musa, except that there is no prophet after me' (Bukhari 3706, Muslim 2404)",
                 "Standard-bearer at the battles of Badr, Uhud, and Khaybar",
                 "Master of Arabic eloquence, legal decrees, and spiritual wisdom"
             )
@@ -144,6 +144,108 @@ object HadithDataProvider {
                 "Known as Habr al-Ummah (The Great Scholar of the Nation)",
                 "Pioneered thematic and linguistic exegesis (Tafsir) of the Quran",
                 "Consulted by Umar ibn al-Khattab alongside senior veterans of Badr"
+            )
+        ),
+        "muawiya" to NarratorInfo(
+            id = "muawiya",
+            name = "Mu'awiya ibn Abi Sufyan",
+            nameArabic = "معاوية بن أبي سفيان",
+            honorific = "رضي الله عنهما",
+            title = "Companion & Scribe of the Prophet ﷺ",
+            titleArabic = "صاحب رسول الله ﷺ وكاتبه",
+            biography = "Mu'awiya ibn Abi Sufyan accepted Islam around the Conquest of Makkah and was among those who wrote for the Prophet ﷺ. He governed Ash-Sham for about twenty years under Umar and Uthman, and became caliph in 41 AH after al-Hasan ibn Ali reconciled with him — the year known as 'Am al-Jama'ah (the Year of Unity).",
+            totalNarrationsApprox = 163,
+            deathYearHijri = 60,
+            burialPlace = "Damascus, Syria",
+            keyVirtues = listOf(
+                "Among the scribes who wrote for the Prophet ﷺ (Sahih Muslim 2501)",
+                "Governed Ash-Sham for about two decades",
+                "Narrator of 'If Allah wants good for a person, He gives him understanding of the religion' (Bukhari 71)"
+            )
+        ),
+        "adi_ibn_hatim" to NarratorInfo(
+            id = "adi_ibn_hatim",
+            name = "Adi ibn Hatim at-Ta'i",
+            nameArabic = "عدي بن حاتم الطائي",
+            honorific = "رضي الله عنه",
+            title = "Companion • Chief of the Tribe of Tayy",
+            titleArabic = "صاحب رسول الله ﷺ وسيد طيئ",
+            biography = "Son of Hatim at-Ta'i, the Arab proverbially famous for generosity. He was a chief of the tribe of Tayy, accepted Islam in the later years of the Prophet's ﷺ life, and remained firm when many tribes apostatised, bringing his people's Zakat to Abu Bakr. He later settled in Kufa and lived to a great age.",
+            totalNarrationsApprox = 66,
+            deathYearHijri = 68,
+            burialPlace = "Kufa, Iraq",
+            keyVirtues = listOf(
+                "Remained steadfast during the wars of apostasy (Riddah)",
+                "Brought the Zakat of his tribe to Abu Bakr as-Siddiq",
+                "Narrator of 'Save yourselves from the Fire even with half a date' (Bukhari 1417)"
+            )
+        ),
+        "shaddad_ibn_aws" to NarratorInfo(
+            id = "shaddad_ibn_aws",
+            name = "Shaddad ibn Aws al-Ansari",
+            nameArabic = "شداد بن أوس الأنصاري",
+            honorific = "رضي الله عنه",
+            title = "Companion • Known for Knowledge and Forbearance",
+            titleArabic = "صاحب رسول الله ﷺ",
+            biography = "An Ansari Companion from Madinah and nephew of the poet Hassan ibn Thabit. He was known for his knowledge and forbearance, settled in Ash-Sham (Palestine) and taught there until his death.",
+            totalNarrationsApprox = 50,
+            deathYearHijri = 58,
+            burialPlace = "Bayt al-Maqdis (Jerusalem)",
+            keyVirtues = listOf(
+                "Narrator of Sayyid al-Istighfar (Bukhari 6306)",
+                "Narrator of 'Allah has prescribed excellence (Ihsan) in all things' (Muslim 1955)",
+                "Known among the Companions for knowledge and forbearance"
+            )
+        ),
+        "tamim_al_dari" to NarratorInfo(
+            id = "tamim_al_dari",
+            name = "Tamim ibn Aws ad-Dari",
+            nameArabic = "تميم بن أوس الداري",
+            honorific = "رضي الله عنه",
+            title = "Companion • Devoted Worshipper",
+            titleArabic = "صاحب رسول الله ﷺ",
+            biography = "A Christian from Palestine who came to Madinah in 9 AH and accepted Islam. He was known for long night prayers, and the Prophet ﷺ himself narrated from him the account of al-Jassasah (Sahih Muslim 2942). He later settled in Palestine.",
+            totalNarrationsApprox = 0,
+            deathYearHijri = 40,
+            burialPlace = "Bayt Jibrin, Palestine",
+            keyVirtues = listOf(
+                "The Prophet ﷺ narrated from him the hadith of al-Jassasah (Muslim 2942)",
+                "Renowned for long night prayers and recitation",
+                "Narrator of 'The religion is sincerity (Nasihah)' (Muslim 55)"
+            )
+        ),
+        "abu_malik_al_ashari" to NarratorInfo(
+            id = "abu_malik_al_ashari",
+            name = "Abu Malik al-Ash'ari",
+            nameArabic = "أبو مالك الأشعري",
+            honorific = "رضي الله عنه",
+            title = "Companion from the Ash'ari Tribe of Yemen",
+            titleArabic = "صاحب رسول الله ﷺ",
+            biography = "A Companion who came to the Prophet ﷺ with the Ash'ari people of Yemen. Scholars differ over his personal name (Ka'b, Ubayd, Amr or al-Harith are mentioned). He settled in Ash-Sham and taught his people the prayer of the Prophet ﷺ; he died in the plague of Amwas.",
+            totalNarrationsApprox = 0,
+            deathYearHijri = 18,
+            burialPlace = "Ash-Sham (died in the plague of Amwas)",
+            keyVirtues = listOf(
+                "Taught his tribe the prayer of the Prophet ﷺ",
+                "Narrator of 'Purity is half of faith' (Muslim 223)",
+                "Among the Ash'aris whom the Prophet ﷺ praised"
+            )
+        ),
+        "abu_ayyub_al_ansari" to NarratorInfo(
+            id = "abu_ayyub_al_ansari",
+            name = "Abu Ayyub al-Ansari (Khalid ibn Zayd)",
+            nameArabic = "أبو أيوب الأنصاري (خالد بن زيد)",
+            honorific = "رضي الله عنه",
+            title = "Host of the Prophet ﷺ in Madinah",
+            titleArabic = "مضيف رسول الله ﷺ في المدينة",
+            biography = "The Prophet ﷺ stayed in his house when he first arrived in Madinah after the Hijrah. He took part in Badr and the battles that followed, and kept striving in the path of Allah into old age; he died during the expedition to Constantinople.",
+            totalNarrationsApprox = 155,
+            deathYearHijri = 52,
+            burialPlace = "Near the walls of Constantinople (Istanbul)",
+            keyVirtues = listOf(
+                "Hosted the Prophet ﷺ in his home upon the Hijrah",
+                "Present at Badr and the battles after it",
+                "Narrator of the six fasts of Shawwal (Muslim 1164)"
             )
         )
     )
