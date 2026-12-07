@@ -17,8 +17,8 @@ android {
     applicationId = "com.aistudio.quransalah.hknp"
     minSdk = 24
     targetSdk = 36
-    versionCode = 1
-    versionName = "1.0"
+    versionCode = 2
+    versionName = "1.1"
 
     testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
   }
@@ -36,6 +36,9 @@ android {
       storePassword = "android"
       keyAlias = "androiddebugkey"
       keyPassword = "android"
+      // Sign with both v1 (JAR) and v2 schemes so every phone's installer accepts the APK
+      enableV1Signing = true
+      enableV2Signing = true
     }
   }
 
@@ -48,8 +51,8 @@ android {
     }
     debug {
       signingConfig = signingConfigs.getByName("debugConfig")
-      // Separate app ID so this build installs alongside the original app instead of conflicting with it
-      applicationIdSuffix = ".ui"
+      // Separate app ID so this test build installs alongside the original app instead of conflicting with it
+      applicationIdSuffix = ".preview"
     }
   }
   compileOptions {
