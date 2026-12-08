@@ -58,7 +58,6 @@ enum class NavigationDestination(
     HOME("Home", Icons.Filled.Home, Icons.Outlined.Home),
     QURAN("Quran", Icons.Filled.MenuBook, Icons.Outlined.MenuBook),
     SALAH("Salah", Icons.Filled.AccessTime, Icons.Outlined.AccessTime),
-    BOOKMARKS("Saved", Icons.Filled.Bookmark, Icons.Outlined.BookmarkBorder),
     HADITH("Hadith", Icons.Filled.FormatQuote, Icons.Outlined.FormatQuote),
     PROFILE("Profile", Icons.Filled.Person, Icons.Outlined.Person)
 }
@@ -328,7 +327,15 @@ class MainActivity : ComponentActivity() {
                                                             onNavigateToSalah = { currentDestination = NavigationDestination.SALAH },
                                                             onNavigateToQibla = { isShowingQiblaScreen = true },
                                                             onNavigateToHadith = { currentDestination = NavigationDestination.HADITH },
-                                                            onNavigateToBookmarks = { currentDestination = NavigationDestination.BOOKMARKS },
+                                                            // Bookmark icon on Home jumps straight to the Last Seen ayah
+                                                            onNavigateToBookmarks = {
+                                                                val lastSeen = quranViewModel.lastSeen.value
+                                                                if (lastSeen != null) {
+                                                                    quranViewModel.openSurah(lastSeen.surahNumber, lastSeen.ayahNumber)
+                                                                } else {
+                                                                    currentDestination = NavigationDestination.QURAN
+                                                                }
+                                                            },
                                                             onOpenSurah = { surahNum, ayahNum ->
                                                                 quranViewModel.openSurah(surahNum, ayahNum)
                                                             }
@@ -350,12 +357,6 @@ class MainActivity : ComponentActivity() {
                                                             mosqueViewModel = mosqueViewModel,
                                                             profileViewModel = profileViewModel,
                                                             onNavigateToQibla = { isShowingQiblaScreen = true }
-                                                        )
-                                                        NavigationDestination.BOOKMARKS -> BookmarksScreen(
-                                                            quranViewModel = quranViewModel,
-                                                            onOpenSurah = { surahNum, ayahNum ->
-                                                                quranViewModel.openSurah(surahNum, ayahNum)
-                                                            }
                                                         )
                                                         NavigationDestination.PROFILE -> ProfileScreen(
                                                             profileViewModel = profileViewModel,

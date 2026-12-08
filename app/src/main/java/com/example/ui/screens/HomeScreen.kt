@@ -155,7 +155,7 @@ fun HomeScreen(
                         ) {
                             Icon(
                                 imageVector = Icons.Filled.Bookmark,
-                                contentDescription = "Last Seen",
+                                contentDescription = "Go to Last Seen ayah",
                                 tint = CleanMinPrimary,
                                 modifier = Modifier.size(20.dp)
                             )
