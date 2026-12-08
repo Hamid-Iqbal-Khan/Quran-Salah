@@ -115,18 +115,31 @@ class LocationRepository(private val context: Context) {
             // Ignore permission issues
         }
 
-        if (bestLocation != null) {
+        // Deliver a result exactly once (fresh fix, timeout fallback or error)
+        val delivered = java.util.concurrent.atomic.AtomicBoolean(false)
+        fun publish(location: Location?) {
+            if (!delivered.compareAndSet(false, true)) return
+            if (location == null) {
+                onComplete(null)
+                return
+            }
             scope.launch {
-                val loc = resolveLocationDetails(bestLocation.latitude, bestLocation.longitude, true)
+                val loc = resolveLocationDetails(location.latitude, location.longitude, true)
                 saveLocation(loc)
                 withContext(Dispatchers.Main) {
                     onComplete(loc)
                 }
             }
+        }
+
+        // A recent cached position (under 5 minutes old) is accurate enough for Qibla & prayer times
+        val cached = bestLocation
+        if (cached != null && System.currentTimeMillis() - cached.time < 5 * 60 * 1000L) {
+            publish(cached)
             return
         }
 
-        // Request single location update
+        // Otherwise ask the device for a fresh fix of where it is right now
         try {
             val provider = if (lm.isProviderEnabled(LocationManager.NETWORK_PROVIDER)) {
                 LocationManager.NETWORK_PROVIDER
@@ -142,13 +155,7 @@ class LocationRepository(private val context: Context) {
                         try {
                             lm.removeUpdates(this)
                         } catch (e: Exception) { }
-                        scope.launch {
-                            val loc = resolveLocationDetails(location.latitude, location.longitude, true)
-                            saveLocation(loc)
-                            withContext(Dispatchers.Main) {
-                                onComplete(loc)
-                            }
-                        }
+                        publish(location)
                     }
 
                     @Deprecated("Deprecated in Java")
@@ -158,11 +165,21 @@ class LocationRepository(private val context: Context) {
                 }
 
                 lm.requestSingleUpdate(provider, listener, Looper.getMainLooper())
+
+                // No fresh fix within 15 s (e.g. indoors): fall back to the older cached position
+                android.os.Handler(Looper.getMainLooper()).postDelayed({
+                    if (!delivered.get()) {
+                        try {
+                            lm.removeUpdates(listener)
+                        } catch (e: Exception) { }
+                        publish(cached)
+                    }
+                }, 15_000L)
             } else {
-                onComplete(null)
+                publish(cached)
             }
         } catch (e: Exception) {
-            onComplete(null)
+            publish(cached)
         }
     }
 

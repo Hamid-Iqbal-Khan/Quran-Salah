@@ -31,6 +31,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.R
@@ -53,6 +54,8 @@ fun QiblaScreen(
     val uiState by viewModel.uiState.collectAsState()
 
     var showLocationDialog by remember { mutableStateOf(false) }
+    var locationPermissionDenied by remember { mutableStateOf(false) }
+    val context = androidx.compose.ui.platform.LocalContext.current
     var showCalibrationDialog by remember { mutableStateOf(false) }
 
     // Start sensors when screen is active, stop on dispose
@@ -74,10 +77,32 @@ fun QiblaScreen(
         val fineGranted = permissions[Manifest.permission.ACCESS_FINE_LOCATION] == true
         val coarseGranted = permissions[Manifest.permission.ACCESS_COARSE_LOCATION] == true
         if (fineGranted || coarseGranted) {
+            locationPermissionDenied = false
             viewModel.detectGpsLocation()
         } else {
-            showLocationDialog = true
+            locationPermissionDenied = true
         }
+    }
+
+    val requestDeviceLocation: () -> Unit = {
+        locationPermissionLauncher.launch(
+            arrayOf(
+                Manifest.permission.ACCESS_FINE_LOCATION,
+                Manifest.permission.ACCESS_COARSE_LOCATION
+            )
+        )
+    }
+
+    // Qibla is always calculated from where the phone is: detect GPS as soon as the screen opens
+    LaunchedEffect(Unit) {
+        val hasPermission = listOf(
+            Manifest.permission.ACCESS_FINE_LOCATION,
+            Manifest.permission.ACCESS_COARSE_LOCATION
+        ).any {
+            androidx.core.content.ContextCompat.checkSelfPermission(context, it) ==
+                android.content.pm.PackageManager.PERMISSION_GRANTED
+        }
+        if (hasPermission) viewModel.detectGpsLocation() else requestDeviceLocation()
     }
 
     Scaffold(
@@ -153,73 +178,37 @@ fun QiblaScreen(
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
-            // 1. Current Location Selector Bar
+            // 1. Current device location (GPS only)
             LocationSelectorCard(
                 userLocation = uiState.userLocation,
-                onClick = { showLocationDialog = true }
+                isDetecting = uiState.isDetectingGps,
+                onRefresh = requestDeviceLocation
             )
 
-            // Quick Worldwide City Selector Chips
-            LazyRow(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                item {
-                    // Auto GPS Detect Button
-                    Surface(
-                        modifier = Modifier
-                            .clip(RoundedCornerShape(12.dp))
-                            .clickable {
-                                locationPermissionLauncher.launch(
-                                    arrayOf(
-                                        Manifest.permission.ACCESS_FINE_LOCATION,
-                                        Manifest.permission.ACCESS_COARSE_LOCATION
-                                    )
-                                )
-                            }
-                            .border(1.dp, CleanMinPrimary, RoundedCornerShape(12.dp)),
-                        color = CleanMinPrimaryContainer
+            if (locationPermissionDenied) {
+                Card(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(14.dp))
+                        .clickable { requestDeviceLocation() },
+                    colors = CardDefaults.cardColors(containerColor = Color(0xFFFFFBEB)),
+                    elevation = CardDefaults.cardElevation(0.dp)
+                ) {
+                    Row(
+                        modifier = Modifier.padding(14.dp),
+                        verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Row(
-                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Icon(
-                                imageVector = Icons.Filled.MyLocation,
-                                contentDescription = null,
-                                tint = CleanMinPrimary,
-                                modifier = Modifier.size(14.dp)
-                            )
-                            Spacer(modifier = Modifier.width(4.dp))
-                            Text(
-                                text = if (uiState.isDetectingGps) "Detecting..." else "Use Live GPS",
-                                fontSize = 11.sp,
-                                fontWeight = FontWeight.Bold,
-                                color = CleanMinPrimary
-                            )
-                        }
-                    }
-                }
-
-                items(UserLocation.PRESET_CITIES) { city ->
-                    val isSelected = uiState.userLocation.cityName.equals(city.cityName, ignoreCase = true)
-                    Surface(
-                        modifier = Modifier
-                            .clip(RoundedCornerShape(12.dp))
-                            .clickable { viewModel.setLocation(city) }
-                            .border(
-                                width = 1.dp,
-                                color = if (isSelected) CleanMinPrimary else CleanMinBorder,
-                                shape = RoundedCornerShape(12.dp)
-                            ),
-                        color = if (isSelected) CleanMinPrimary else CleanMinSurface
-                    ) {
+                        Icon(
+                            imageVector = Icons.Filled.MyLocation,
+                            contentDescription = null,
+                            tint = IslamicAmber,
+                            modifier = Modifier.size(20.dp)
+                        )
+                        Spacer(modifier = Modifier.width(10.dp))
                         Text(
-                            text = city.cityName,
-                            fontSize = 11.sp,
-                            fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
-                            color = if (isSelected) Color.White else CleanMinTextPrimary,
-                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
+                            text = "Location permission is off, so the Qibla below uses your last known location. Tap here to allow location for an accurate direction from where you are.",
+                            fontSize = 12.sp,
+                            color = CleanMinTextPrimary
                         )
                     }
                 }
@@ -330,13 +319,13 @@ fun QiblaScreen(
 @Composable
 private fun LocationSelectorCard(
     userLocation: UserLocation,
-    onClick: () -> Unit
+    isDetecting: Boolean,
+    onRefresh: () -> Unit
 ) {
     Card(
         modifier = Modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(16.dp))
-            .clickable { onClick() }
             .border(1.dp, CleanMinBorder, RoundedCornerShape(16.dp))
             .testTag("qibla_location_card"),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
@@ -346,63 +335,52 @@ private fun LocationSelectorCard(
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(horizontal = 14.dp, vertical = 10.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceBetween
+            verticalAlignment = Alignment.CenterVertically
         ) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                modifier = Modifier.weight(1f)
+            Surface(
+                shape = CircleShape,
+                color = CleanMinPrimaryContainer,
+                modifier = Modifier.size(34.dp)
             ) {
-                Surface(
-                    shape = CircleShape,
-                    color = CleanMinPrimaryContainer,
-                    modifier = Modifier.size(34.dp)
-                ) {
-                    Box(contentAlignment = Alignment.Center) {
-                        Icon(
-                            imageVector = Icons.Filled.LocationOn,
-                            contentDescription = null,
-                            tint = CleanMinPrimary,
-                            modifier = Modifier.size(18.dp)
-                        )
-                    }
-                }
-                Spacer(modifier = Modifier.width(10.dp))
-                Column {
-                    Text(
-                        text = userLocation.displayName,
-                        fontWeight = FontWeight.Bold,
-                        fontSize = 13.sp,
-                        color = MaterialTheme.colorScheme.onSurface
-                    )
-                    Text(
-                        text = userLocation.coordinatesDisplay,
-                        fontSize = 11.sp,
-                        color = CleanMinTextMuted
+                Box(contentAlignment = Alignment.Center) {
+                    Icon(
+                        imageVector = Icons.Filled.MyLocation,
+                        contentDescription = null,
+                        tint = CleanMinPrimary,
+                        modifier = Modifier.size(18.dp)
                     )
                 }
             }
-
-            Surface(
-                shape = RoundedCornerShape(8.dp),
-                color = CleanMinPrimaryContainer.copy(alpha = 0.6f)
-            ) {
-                Row(
-                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Text(
-                        text = "Change",
-                        fontSize = 11.sp,
-                        fontWeight = FontWeight.SemiBold,
-                        color = CleanMinPrimary
-                    )
-                    Spacer(modifier = Modifier.width(2.dp))
+            Spacer(modifier = Modifier.width(10.dp))
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = if (isDetecting) "Finding your location…" else userLocation.displayName,
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 13.sp,
+                    color = MaterialTheme.colorScheme.onSurface,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+                Text(
+                    text = "Your current location • ${userLocation.coordinatesDisplay}",
+                    fontSize = 11.sp,
+                    color = CleanMinTextMuted,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+            if (isDetecting) {
+                CircularProgressIndicator(
+                    modifier = Modifier.size(20.dp),
+                    strokeWidth = 2.dp,
+                    color = CleanMinPrimary
+                )
+            } else {
+                IconButton(onClick = onRefresh) {
                     Icon(
-                        imageVector = Icons.Filled.ArrowDropDown,
-                        contentDescription = null,
-                        tint = CleanMinPrimary,
-                        modifier = Modifier.size(16.dp)
+                        imageVector = Icons.Filled.Refresh,
+                        contentDescription = "Refresh my location",
+                        tint = CleanMinPrimary
                     )
                 }
             }
