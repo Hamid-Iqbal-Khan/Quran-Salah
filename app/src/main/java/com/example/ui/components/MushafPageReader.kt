@@ -499,52 +499,26 @@ private fun MushafTopBarControls(
 
                 Spacer(modifier = Modifier.width(8.dp))
 
-                // Switch to translations
-                OutlinedButton(
-                    onClick = onSwitchToTranslations,
-                    shape = RoundedCornerShape(10.dp),
-                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp),
-                    border = androidx.compose.foundation.BorderStroke(1.dp, CleanMinPrimary.copy(alpha = 0.5f))
+                // Page colour (theme) circles
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Icon(Icons.Filled.Translate, contentDescription = null, modifier = Modifier.size(14.dp), tint = CleanMinPrimary)
-                    Spacer(modifier = Modifier.width(6.dp))
-                    Text(
-                        "Show Meaning",
-                        fontSize = 12.sp,
-                        fontWeight = FontWeight.SemiBold,
-                        color = CleanMinPrimary,
-                        maxLines = 1,
-                        softWrap = false
-                    )
-                }
-            }
-
-            // Page colour (theme) circles
-            Row(
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Text(
-                    text = "Page colour",
-                    fontSize = 11.sp,
-                    color = CleanMinTextMuted,
-                    maxLines = 1,
-                    softWrap = false
-                )
-                MushafPageTheme.values().forEach { theme ->
-                    val isSelected = theme == currentTheme
-                    Box(
-                        modifier = Modifier
-                            .size(24.dp)
-                            .clip(CircleShape)
-                            .background(theme.pageBg)
-                            .border(
-                                width = if (isSelected) 2.dp else 1.dp,
-                                color = if (isSelected) CleanMinPrimary else Color.Gray.copy(alpha = 0.5f),
-                                shape = CircleShape
-                            )
-                            .clickable { onThemeChange(theme) }
-                    )
+                    MushafPageTheme.values().forEach { theme ->
+                        val isSelected = theme == currentTheme
+                        Box(
+                            modifier = Modifier
+                                .size(26.dp)
+                                .clip(CircleShape)
+                                .background(theme.pageBg)
+                                .border(
+                                    width = if (isSelected) 2.dp else 1.dp,
+                                    color = if (isSelected) CleanMinPrimary else Color.Gray.copy(alpha = 0.5f),
+                                    shape = CircleShape
+                                )
+                                .clickable { onThemeChange(theme) }
+                        )
+                    }
                 }
             }
         }

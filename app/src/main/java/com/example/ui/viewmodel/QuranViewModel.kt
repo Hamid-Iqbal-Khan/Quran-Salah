@@ -117,7 +117,8 @@ class QuranViewModel(
     private val _showTranslation = MutableStateFlow(true)
     val showTranslation: StateFlow<Boolean> = _showTranslation.asStateFlow()
 
-    private val _readingMode = MutableStateFlow(QuranReadingMode.VERSE_BY_VERSE)
+    // Open the Quran without translation by default; the book icon toggles meanings on/off
+    private val _readingMode = MutableStateFlow(QuranReadingMode.MUSHAF_PAGE)
     val readingMode: StateFlow<QuranReadingMode> = _readingMode.asStateFlow()
 
     private val _selectedArabicFont = MutableStateFlow(com.example.data.model.QuranArabicFont.INDO_PAK)

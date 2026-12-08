@@ -109,8 +109,8 @@ fun SurahReaderScreen(
                 val headerItems = if (isTawbah) 2 else 3
                 mushafListState.scrollToItem(headerItems + ayahIndex / 7)
             } else {
-                // Verse view: header banner + quick switch banner, then one item per ayah
-                listState.scrollToItem(2 + ayahIndex)
+                // Verse view: header banner, then one item per ayah
+                listState.scrollToItem(1 + ayahIndex)
             }
         }
         quranViewModel.consumePendingScroll()
@@ -195,12 +195,20 @@ fun SurahReaderScreen(
 
                     // Reading Mode Toggle: Ayah List vs Mushaf Page
                     IconButton(
-                        onClick = { quranViewModel.toggleReadingMode() },
+                        onClick = {
+                            // Single switch: Quran only <-> Quran with translation
+                            if (isMushafPageView) {
+                                quranViewModel.setShowTranslation(true)
+                                quranViewModel.setReadingMode(QuranReadingMode.VERSE_BY_VERSE)
+                            } else {
+                                quranViewModel.setReadingMode(QuranReadingMode.MUSHAF_PAGE)
+                            }
+                        },
                         modifier = Modifier.testTag("reading_mode_toggle_btn")
                     ) {
                         Icon(
                             imageVector = if (isMushafPageView) Icons.Filled.MenuBook else Icons.Outlined.AutoStories,
-                            contentDescription = if (isMushafPageView) "Switch to Verse View" else "Switch to Mushaf Page View",
+                            contentDescription = if (isMushafPageView) "Show translation" else "Hide translation (Quran only)",
                             tint = if (isMushafPageView) CleanMinPrimary else MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     }
@@ -293,58 +301,6 @@ fun SurahReaderScreen(
                         )
                     }
 
-                    // Quick Switch Filter Banner
-                    item {
-                        Surface(
-                            shape = RoundedCornerShape(16.dp),
-                            color = CleanMinSurfaceVariant,
-                            border = androidx.compose.foundation.BorderStroke(1.dp, CleanMinBorder),
-                            modifier = Modifier.fillMaxWidth()
-                        ) {
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(horizontal = 16.dp, vertical = 10.dp),
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Row(
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    modifier = Modifier.weight(1f)
-                                ) {
-                                    Icon(
-                                        imageVector = Icons.Filled.MenuBook,
-                                        contentDescription = null,
-                                        tint = CleanMinPrimary,
-                                        modifier = Modifier.size(20.dp)
-                                    )
-                                    Spacer(modifier = Modifier.width(10.dp))
-                                    Column {
-                                        Text(
-                                            text = "Verse-by-Verse View",
-                                            fontSize = 13.sp,
-                                            fontWeight = FontWeight.Bold,
-                                            color = MaterialTheme.colorScheme.onSurface
-                                        )
-                                        Text(
-                                            text = "Toggle off to switch to full-page Mushaf book view",
-                                            fontSize = 11.sp,
-                                            color = CleanMinTextMuted
-                                        )
-                                    }
-                                }
-
-                                Switch(
-                                    checked = showTranslation,
-                                    onCheckedChange = { quranViewModel.setShowTranslation(it) },
-                                    colors = SwitchDefaults.colors(
-                                        checkedThumbColor = Color.White,
-                                        checkedTrackColor = CleanMinPrimary
-                                    )
-                                )
-                            }
-                        }
-                    }
 
                     // Ayah Items
                     itemsIndexed(ayahs, key = { _, item -> "${item.surahNumber}_${item.numberInSurah}" }) { index, ayah ->
