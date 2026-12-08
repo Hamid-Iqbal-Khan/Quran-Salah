@@ -19,7 +19,7 @@ android {
     targetSdk = 36
     // CI builds count up automatically so each APK installs as an update
     versionCode = System.getenv("GITHUB_RUN_NUMBER")?.toIntOrNull()?.plus(100) ?: 2
-    versionName = "1.1"
+    versionName = "1.5"
 
     testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
   }
