@@ -14,8 +14,8 @@ enum class QuranArabicFont(
     INDO_PAK(
         id = "indopak",
         displayName = "Indo-Pak Script",
-        subTitle = "Classic South Asian / 15-16 Line Mushaf Calligraphy",
-        sampleWord = "الٓمّٓ ۝١ ذٰلِكَ الْكِتٰبُ لَا رَيْبَ"
+        subTitle = "South Asian Naskh • Pakistani / Indian Mushaf style",
+        sampleWord = "ذٰلِكَ الْكِتٰبُ لَا رَيْبَ ۖۚۛ فِیْهِ"
     ),
     UTHMANI(
         id = "uthmani",

@@ -1,5 +1,6 @@
 package com.example.ui.components
 
+import com.example.data.quran.displayArabic
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.background
@@ -210,7 +211,7 @@ fun AyahItemCard(
 
             // Arabic Text with selected calligraphy script
             Text(
-                text = ayah.arabicText,
+                text = ayah.displayArabic(arabicFont),
                 fontFamily = arabicFont.getFontFamily(),
                 fontSize = arabicFontSize.sp,
                 lineHeight = (arabicFontSize * 1.7f).sp,

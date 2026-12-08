@@ -1,5 +1,6 @@
 package com.example.ui.screens
 
+import com.example.data.quran.bismillahFor
 import android.content.Intent
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -464,7 +465,7 @@ private fun SurahHeaderBanner(
                     border = androidx.compose.foundation.BorderStroke(1.dp, CleanMinBorder)
                 ) {
                     Text(
-                        text = "بِسْمِ ٱللَّهِ ٱلرَّحْمَٰنِ ٱلرَّحِيمِ",
+                        text = bismillahFor(arabicFont),
                         fontSize = 20.sp,
                         fontFamily = arabicFont.getFontFamily(),
                         fontWeight = FontWeight.Bold,

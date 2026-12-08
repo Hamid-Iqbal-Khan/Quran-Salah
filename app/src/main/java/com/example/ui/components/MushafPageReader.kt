@@ -1,5 +1,8 @@
 package com.example.ui.components
 
+import com.example.data.quran.bismillahFor
+import com.example.data.quran.displayArabic
+import com.example.data.quran.IndoPakQuranText
 import android.content.Intent
 import androidx.compose.animation.*
 import androidx.compose.foundation.background
@@ -397,7 +400,7 @@ fun MushafPageReader(
                             modifier = Modifier.fillMaxWidth()
                         ) {
                             Text(
-                                text = ayah.arabicText,
+                                text = ayah.displayArabic(arabicFont),
                                 fontFamily = fontFamily,
                                 fontSize = (arabicFontSize * 0.9f).coerceAtLeast(20f).sp,
                                 lineHeight = (arabicFontSize * 1.7f).sp,
@@ -547,11 +550,14 @@ private fun MushafBookPage(
     onAyahSelected: (Ayah) -> Unit
 ) {
     // Build annotated string containing all ayahs continuously with distinct font and rosettes
-    val fullPageAnnotatedString = remember(pageAyahs, playingAyahNumber, selectedAyah, arabicFontSize, arabicFont, theme, bookmarks, highlightedAyah) {
+    val indoPakLoaded = IndoPakQuranText.lines.isNotEmpty()
+    val fullPageAnnotatedString = remember(pageAyahs, playingAyahNumber, selectedAyah, arabicFontSize, arabicFont, theme, bookmarks, highlightedAyah, indoPakLoaded) {
         buildAnnotatedString {
             pageAyahs.forEachIndexed { index, ayah ->
                 val isPlaying = playingAyahNumber == ayah.numberInSurah
                 val isSelected = selectedAyah?.numberInSurah == ayah.numberInSurah
+                val ayahText = ayah.displayArabic(arabicFont)
+                val hasOwnMarker = IndoPakQuranText.hasBuiltInAyahMarker(ayahText)
                 // "Last Seen" marker or the ayah the reader jumped to
                 val isLastSeen = bookmarks.any {
                     it.surahNumber == ayah.surahNumber && it.ayahNumber == ayah.numberInSurah
@@ -568,7 +574,7 @@ private fun MushafBookPage(
                             fontFamily = fontFamily
                         )
                     ) {
-                        append(ayah.arabicText)
+                        append(ayahText)
                     }
                 } else if (isLastSeen && !isSelected) {
                     withStyle(
@@ -579,7 +585,7 @@ private fun MushafBookPage(
                             fontFamily = fontFamily
                         )
                     ) {
-                        append(ayah.arabicText)
+                        append(ayahText)
                     }
                 } else if (isSelected) {
                     withStyle(
@@ -590,7 +596,7 @@ private fun MushafBookPage(
                             fontFamily = fontFamily
                         )
                     ) {
-                        append(ayah.arabicText)
+                        append(ayahText)
                     }
                 } else {
                     withStyle(
@@ -600,22 +606,25 @@ private fun MushafBookPage(
                             fontFamily = fontFamily
                         )
                     ) {
-                        append(ayah.arabicText)
+                        append(ayahText)
                     }
                 }
 
                 append(" ")
 
                 // Authentic Ornate Rosette Marker: ۝١, ۝٢, etc.
-                withStyle(
-                    SpanStyle(
-                        color = theme.rosetteColor,
-                        fontWeight = FontWeight.Bold,
-                        fontFamily = fontFamily,
-                        fontSize = (arabicFontSize * 0.9f).sp
-                    )
-                ) {
-                    append("۝${ayah.numberInSurah.toArabicNumerals()}")
+                // (Indo-Pak text already carries the font's own round ayah marker)
+                if (!hasOwnMarker) {
+                    withStyle(
+                        SpanStyle(
+                            color = theme.rosetteColor,
+                            fontWeight = FontWeight.Bold,
+                            fontFamily = fontFamily,
+                            fontSize = (arabicFontSize * 0.9f).sp
+                        )
+                    ) {
+                        append("۝${ayah.numberInSurah.toArabicNumerals()}")
+                    }
                 }
 
                 append("  ")
@@ -795,7 +804,7 @@ private fun MushafBismillahDecor(
         colors = CardDefaults.cardColors(containerColor = theme.pageBg)
     ) {
         Text(
-            text = "بِسْمِ ٱللَّهِ ٱلرَّحْمَٰنِ ٱلرَّحِيمِ",
+            text = bismillahFor(arabicFont),
             fontFamily = fontFamily,
             fontSize = (arabicFontSize * 1.05f).coerceAtLeast(26f).sp,
             fontWeight = FontWeight.Bold,

@@ -1,5 +1,6 @@
 package com.example.ui.components
 
+import com.example.data.quran.bismillahFor
 import android.content.Intent
 import android.net.Uri
 import androidx.compose.foundation.background
@@ -725,7 +726,7 @@ fun FontSizeSettingsDialog(
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Text(
-                        text = "بِسْمِ ٱللَّهِ ٱلرَّحْمَٰنِ ٱلرَّحِيمِ",
+                        text = bismillahFor(selectedArabicFont),
                         fontFamily = selectedArabicFont.getFontFamily(),
                         fontSize = arabicSize.sp,
                         color = CleanMinPrimary,

@@ -708,6 +708,22 @@ fun ProfileScreen(
                     }
                 }
             }
+
+            // Credits for the Quran script used in the reader
+            item {
+                Text(
+                    text = "Indo-Pak Quran text & font: \"Naskh Nastaleeq IndoPak\" by Ayman Siddiqui & R. Siddiqua " +
+                        "for QuranWBW.com and Quran.com — used with gratitude as Sadaqa-e-Jaria. " +
+                        "Translations: Saheeh International (English), Suhel Farooq Khan & Saifur Rahman Nadwi (Hindi), Fateh Muhammad Jalandhry (Urdu).",
+                    fontSize = 11.sp,
+                    lineHeight = 15.sp,
+                    color = CleanMinTextMuted,
+                    textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 8.dp, vertical = 12.dp)
+                )
+            }
         }
     }
 
