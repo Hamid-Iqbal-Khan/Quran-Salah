@@ -1,5 +1,7 @@
 package com.example.ui.screens
 
+import com.example.ui.components.AdminRoleManager
+import com.example.ui.components.AccountCard
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -84,6 +86,13 @@ fun ProfileScreen(
 
     val snackbarHostState = remember { SnackbarHostState() }
 
+    // Mosque Manager portal shows the mosques managed by this account
+    LaunchedEffect(userEmail, currentUserRole) {
+        if (currentUserRole == UserRole.MOSQUE_MANAGER && userEmail.isNotBlank()) {
+            mosqueViewModel.setManagerEmail(userEmail)
+        }
+    }
+
     LaunchedEffect(statusMessage) {
         statusMessage?.let {
             snackbarHostState.showSnackbar(it)
@@ -102,219 +111,9 @@ fun ProfileScreen(
             contentPadding = PaddingValues(horizontal = 16.dp, vertical = 14.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
-            // 1. User Header & Role Switcher
+            // 1. Account: sign in (Google / phone) or signed-in account with its role
             item {
-                Card(
-                    modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(20.dp),
-                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                    elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
-                ) {
-                    Column(modifier = Modifier.padding(18.dp)) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            modifier = Modifier.fillMaxWidth()
-                        ) {
-                            Box(
-                                modifier = Modifier
-                                    .size(54.dp)
-                                    .clip(CircleShape)
-                                    .background(
-                                        Brush.linearGradient(
-                                            listOf(IslamicEmerald, IslamicAmber)
-                                        )
-                                    ),
-                                contentAlignment = Alignment.Center
-                            ) {
-                                Icon(
-                                    imageVector = when (currentUserRole) {
-                                        UserRole.NORMAL_USER -> Icons.Filled.Person
-                                        UserRole.MOSQUE_MANAGER -> Icons.Filled.Mosque
-                                        UserRole.ADMIN -> Icons.Filled.AdminPanelSettings
-                                    },
-                                    contentDescription = null,
-                                    tint = Color.White,
-                                    modifier = Modifier.size(30.dp)
-                                )
-                            }
-
-                            Spacer(modifier = Modifier.width(14.dp))
-
-                            Column(modifier = Modifier.weight(1f)) {
-                                Row(
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(6.dp)
-                                ) {
-                                    Text(
-                                        text = userName,
-                                        style = MaterialTheme.typography.titleMedium,
-                                        fontWeight = FontWeight.Bold
-                                    )
-                                    if (isFirebaseAuthenticated) {
-                                        Surface(
-                                            color = Color(0xFFDCFCE7),
-                                            shape = RoundedCornerShape(50)
-                                        ) {
-                                            Row(
-                                                modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
-                                                verticalAlignment = Alignment.CenterVertically
-                                            ) {
-                                                Icon(
-                                                    imageVector = Icons.Filled.CloudDone,
-                                                    contentDescription = "Synced",
-                                                    tint = Color(0xFF15803D),
-                                                    modifier = Modifier.size(11.dp)
-                                                )
-                                                Spacer(modifier = Modifier.width(3.dp))
-                                                Text(
-                                                    text = "Synced",
-                                                    fontSize = 9.sp,
-                                                    fontWeight = FontWeight.Bold,
-                                                    color = Color(0xFF15803D)
-                                                )
-                                            }
-                                        }
-                                    }
-                                }
-                                Text(
-                                    text = userEmail,
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
-                            }
-                        }
-
-                        Spacer(modifier = Modifier.height(14.dp))
-
-                        // Firebase Auth Controls
-                        if (isFirebaseAuthenticated) {
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .background(Color(0xFFF0FDF4), RoundedCornerShape(12.dp))
-                                    .border(1.dp, Color(0xFFBBF7D0), RoundedCornerShape(12.dp))
-                                    .padding(horizontal = 12.dp, vertical = 8.dp),
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Row(
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    modifier = Modifier.weight(1f)
-                                ) {
-                                    Icon(
-                                        imageVector = Icons.Filled.CheckCircle,
-                                        contentDescription = null,
-                                        tint = Color(0xFF16A34A),
-                                        modifier = Modifier.size(16.dp)
-                                    )
-                                    Spacer(modifier = Modifier.width(8.dp))
-                                    Text(
-                                        text = "Connected to Firebase & Firestore",
-                                        fontSize = 12.sp,
-                                        color = Color(0xFF166534),
-                                        fontWeight = FontWeight.Medium
-                                    )
-                                }
-                                TextButton(
-                                    onClick = { profileViewModel.signOut() },
-                                    contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp)
-                                ) {
-                                    Text("Sign Out", fontSize = 11.sp, color = Color(0xFFDC2626), fontWeight = FontWeight.Bold)
-                                }
-                            }
-                        } else {
-                            Column(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.4f), RoundedCornerShape(12.dp))
-                                    .padding(12.dp)
-                            ) {
-                                Text(
-                                    text = "Sign in to backup bookmarks & Quran reading progress across devices via Firestore cloud database.",
-                                    fontSize = 11.sp,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
-                                Spacer(modifier = Modifier.height(8.dp))
-                                Row(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                                ) {
-                                    Button(
-                                        onClick = { profileViewModel.signInWithGoogle() },
-                                        enabled = !isSigningIn,
-                                        colors = ButtonDefaults.buttonColors(containerColor = CleanMinPrimary),
-                                        shape = RoundedCornerShape(10.dp),
-                                        modifier = Modifier.weight(1f),
-                                        contentPadding = PaddingValues(vertical = 8.dp)
-                                    ) {
-                                        if (isSigningIn) {
-                                            CircularProgressIndicator(modifier = Modifier.size(14.dp), color = Color.White, strokeWidth = 2.dp)
-                                        } else {
-                                            Icon(Icons.Filled.AccountCircle, contentDescription = null, modifier = Modifier.size(15.dp))
-                                            Spacer(modifier = Modifier.width(6.dp))
-                                            Text("Google Sign-in", fontSize = 12.sp, fontWeight = FontWeight.Bold)
-                                        }
-                                    }
-                                    OutlinedButton(
-                                        onClick = { profileViewModel.signInAsGuest() },
-                                        enabled = !isSigningIn,
-                                        shape = RoundedCornerShape(10.dp),
-                                        modifier = Modifier.weight(0.7f),
-                                        contentPadding = PaddingValues(vertical = 8.dp)
-                                    ) {
-                                        Text("Guest", fontSize = 12.sp)
-                                    }
-                                }
-                                if (authErrorMessage != null) {
-                                    Spacer(modifier = Modifier.height(6.dp))
-                                    Text(
-                                        text = authErrorMessage ?: "",
-                                        fontSize = 10.sp,
-                                        color = MaterialTheme.colorScheme.error
-                                    )
-                                }
-                            }
-                        }
-
-                        Spacer(modifier = Modifier.height(16.dp))
-
-                        // Role Selector Pills
-                        Text(
-                            text = "ACTIVE ROLE & PERMISSIONS",
-                            fontSize = 11.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = IslamicEmerald
-                        )
-                        Spacer(modifier = Modifier.height(6.dp))
-
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)
-                        ) {
-                            RolePill(
-                                title = "User",
-                                isSelected = currentUserRole == UserRole.NORMAL_USER,
-                                onClick = { profileViewModel.setUserRole(UserRole.NORMAL_USER) },
-                                modifier = Modifier.weight(1f)
-                            )
-                            RolePill(
-                                title = "Mosque Mgr",
-                                isSelected = currentUserRole == UserRole.MOSQUE_MANAGER,
-                                onClick = {
-                                    profileViewModel.setUserRole(UserRole.MOSQUE_MANAGER)
-                                    mosqueViewModel.setManagerEmail("manager@jamamasjid.org")
-                                },
-                                modifier = Modifier.weight(1f)
-                            )
-                            RolePill(
-                                title = "Admin",
-                                isSelected = currentUserRole == UserRole.ADMIN,
-                                onClick = { profileViewModel.setUserRole(UserRole.ADMIN) },
-                                modifier = Modifier.weight(1f)
-                            )
-                        }
-                    }
-                }
+                AccountCard(profileViewModel = profileViewModel)
             }
 
             // 2. Salah Calendar & Daily Prayer Tracker
@@ -404,6 +203,10 @@ fun ProfileScreen(
             if (currentUserRole == UserRole.ADMIN) {
                 item {
                     Column(modifier = Modifier.fillMaxWidth()) {
+                        AdminRoleManager(profileViewModel = profileViewModel)
+
+                        Spacer(modifier = Modifier.height(16.dp))
+
                         Text(
                             text = "Admin Verification & Governance",
                             style = MaterialTheme.typography.titleMedium,

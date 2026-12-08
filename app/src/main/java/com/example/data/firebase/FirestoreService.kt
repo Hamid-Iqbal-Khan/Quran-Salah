@@ -186,16 +186,26 @@ class FirestoreService(private val context: Context) {
     // -------------------------------------------------------------
     // USER PROFILE / PREFERENCES
     // -------------------------------------------------------------
-    suspend fun saveUserProfile(userId: String, name: String, email: String, role: String, reciter: String): Boolean {
+    /**
+     * Saves the signed-in user's own profile. The "role" field is deliberately NOT written here:
+     * roles are granted only by an Admin (see [assignRole]) and protected by Firestore rules.
+     */
+    suspend fun saveUserProfile(
+        userId: String,
+        name: String,
+        email: String?,
+        phone: String?,
+        reciter: String
+    ): Boolean {
         val db = firestore ?: return false
         return try {
-            val data = hashMapOf(
+            val data = hashMapOf<String, Any>(
                 "name" to name,
-                "email" to email,
-                "role" to role,
                 "preferredReciter" to reciter,
                 "updatedAt" to System.currentTimeMillis()
             )
+            if (!email.isNullOrBlank()) data["email"] = email.lowercase()
+            if (!phone.isNullOrBlank()) data["phone"] = phone
             db.collection("users")
                 .document(userId)
                 .set(data, SetOptions.merge())
@@ -204,6 +214,32 @@ class FirestoreService(private val context: Context) {
         } catch (e: Exception) {
             Log.e("FirestoreService", "saveUserProfile error: ${e.message}", e)
             false
+        }
+    }
+
+    /**
+     * Admin only: gives the user with this email or phone number a role
+     * (NORMAL_USER, MOSQUE_MANAGER or ADMIN). The user must have signed in at least once.
+     * Returns null on success, or a message explaining what went wrong.
+     */
+    suspend fun assignRole(emailOrPhone: String, role: String): String? {
+        val db = firestore ?: return "Cloud database isn't available."
+        val contact = emailOrPhone.trim()
+        if (contact.isBlank()) return "Enter an email or phone number."
+        return try {
+            val field = if (contact.contains("@")) "email" else "phone"
+            val value = if (field == "email") contact.lowercase() else contact
+            val match = db.collection("users").whereEqualTo(field, value).limit(1).get().await()
+            val doc = match.documents.firstOrNull()
+                ?: return "No user found with that $field. They need to sign in to the app once first."
+            doc.reference.set(
+                hashMapOf("role" to role, "roleUpdatedAt" to System.currentTimeMillis()),
+                SetOptions.merge()
+            ).await()
+            null
+        } catch (e: Exception) {
+            Log.e("FirestoreService", "assignRole error: ${e.message}", e)
+            "Couldn't update the role. Only Admins can do this."
         }
     }
 

@@ -16,3 +16,6 @@
 local.properties
 .env
 debug.keystore
+
+# Firebase config is injected by CI from the GOOGLE_SERVICES_JSON secret
+app/google-services.json

@@ -6,6 +6,8 @@ import com.example.data.firebase.AuthState
 import com.example.data.firebase.FirebaseAuthService
 import com.example.data.firebase.FirebaseUser
 import com.example.data.firebase.FirestoreService
+import com.example.data.firebase.PhoneAuthStep
+import com.google.firebase.auth.PhoneAuthProvider
 import com.example.data.local.SalahRecordEntity
 import com.example.data.model.UserRole
 import com.example.data.repository.SalahCalendarRepository
@@ -22,14 +24,18 @@ class ProfileViewModel(
     private val salahCalendarRepository: SalahCalendarRepository? = null
 ) : ViewModel() {
 
+    /** Role comes from the user's Firestore document and can only be changed by an Admin. */
     private val _currentUserRole = MutableStateFlow(UserRole.NORMAL_USER)
     val currentUserRole: StateFlow<UserRole> = _currentUserRole.asStateFlow()
 
-    private val _userName = MutableStateFlow("Tariq Mahmood")
+    private val _userName = MutableStateFlow("")
     val userName: StateFlow<String> = _userName.asStateFlow()
 
-    private val _userEmail = MutableStateFlow("tariq.user@gmail.com")
+    private val _userEmail = MutableStateFlow("")
     val userEmail: StateFlow<String> = _userEmail.asStateFlow()
+
+    private val _userPhone = MutableStateFlow("")
+    val userPhone: StateFlow<String> = _userPhone.asStateFlow()
 
     private val _userPhotoUrl = MutableStateFlow<String?>(null)
     val userPhotoUrl: StateFlow<String?> = _userPhotoUrl.asStateFlow()
@@ -42,6 +48,17 @@ class ProfileViewModel(
 
     private val _authErrorMessage = MutableStateFlow<String?>(null)
     val authErrorMessage: StateFlow<String?> = _authErrorMessage.asStateFlow()
+
+    private val _phoneAuthStep = MutableStateFlow<PhoneAuthStep>(PhoneAuthStep.Idle)
+    val phoneAuthStep: StateFlow<PhoneAuthStep> = _phoneAuthStep.asStateFlow()
+    private var phoneResendToken: PhoneAuthProvider.ForceResendingToken? = null
+
+    /** Result message of the Admin "assign role" action. */
+    private val _roleAssignMessage = MutableStateFlow<String?>(null)
+    val roleAssignMessage: StateFlow<String?> = _roleAssignMessage.asStateFlow()
+
+    /** True when this build has Firebase configured (google-services.json present). */
+    val isSignInAvailable: Boolean = authService?.isFirebaseAvailable == true
 
     private val _preferredReciter = MutableStateFlow("Mishary Rashid Alafasy")
     val preferredReciter: StateFlow<String> = _preferredReciter.asStateFlow()
@@ -92,11 +109,7 @@ class ProfileViewModel(
                         is AuthState.LoggedIn -> {
                             handleUserLoggedIn(state.user)
                         }
-                        is AuthState.LoggedOut -> {
-                            _isFirebaseAuthenticated.value = false
-                            _currentUserId.value = null
-                            _userPhotoUrl.value = null
-                        }
+                        is AuthState.LoggedOut -> handleLoggedOut()
                         AuthState.Initializing -> {
                             // Initial state
                         }
@@ -109,70 +122,113 @@ class ProfileViewModel(
     private fun handleUserLoggedIn(user: FirebaseUser) {
         _isFirebaseAuthenticated.value = true
         _currentUserId.value = user.uid
-        user.displayName?.let { if (it.isNotBlank()) _userName.value = it }
-        user.email?.let { if (it.isNotBlank()) _userEmail.value = it }
+        _userName.value = user.displayName?.takeIf { it.isNotBlank() } ?: ""
+        _userEmail.value = user.email ?: ""
+        _userPhone.value = user.phoneNumber ?: ""
         _userPhotoUrl.value = user.photoUrl
+        _phoneAuthStep.value = PhoneAuthStep.Idle
 
-        // Try restoring user preferences and role from Firestore
+        // Restore preferences and the (admin-granted) role from Firestore, then save own profile
         viewModelScope.launch {
-            firestoreService?.getUserProfile(user.uid)?.let { data ->
-                (data["name"] as? String)?.let { if (it.isNotBlank()) _userName.value = it }
-                (data["role"] as? String)?.let { roleStr ->
-                    try {
-                        _currentUserRole.value = UserRole.valueOf(roleStr)
-                    } catch (e: Exception) {
-                        // ignore
+            val data = firestoreService?.getUserProfile(user.uid)
+            (data?.get("name") as? String)?.let { if (it.isNotBlank()) _userName.value = it }
+            _currentUserRole.value = (data?.get("role") as? String)
+                ?.let { runCatching { UserRole.valueOf(it) }.getOrNull() }
+                ?: UserRole.NORMAL_USER
+            (data?.get("preferredReciter") as? String)?.let { if (it.isNotBlank()) _preferredReciter.value = it }
+            syncProfileToFirestore()
+        }
+    }
+
+    private fun handleLoggedOut() {
+        _isFirebaseAuthenticated.value = false
+        _currentUserId.value = null
+        _userPhotoUrl.value = null
+        _userName.value = ""
+        _userEmail.value = ""
+        _userPhone.value = ""
+        _currentUserRole.value = UserRole.NORMAL_USER
+    }
+
+    /** [activityContext] = the current Activity (needed to show Google's account picker). */
+    fun signInWithGoogle(activityContext: android.content.Context) {
+        val service = authService ?: return
+        viewModelScope.launch {
+            _isSigningIn.value = true
+            _authErrorMessage.value = null
+            service.signInWithGoogle(activityContext)
+                .onSuccess { handleUserLoggedIn(it) }
+                .onFailure { e ->
+                    val msg = e.message ?: "Sign-in could not be completed"
+                    if (msg != FirebaseAuthService.CANCELLED) _authErrorMessage.value = msg
+                }
+            _isSigningIn.value = false
+        }
+    }
+
+    /** Step 1 of phone sign-in: send an SMS code. [phoneNumber] must include the country code. */
+    fun sendPhoneCode(activity: android.app.Activity, phoneNumber: String, resend: Boolean = false) {
+        val service = authService ?: return
+        val number = phoneNumber.filter { it.isDigit() || it == '+' }
+        if (!number.startsWith("+") || number.length < 9) {
+            _authErrorMessage.value = "Enter your number with country code, e.g. +91 98765 43210."
+            return
+        }
+        _authErrorMessage.value = null
+        _phoneAuthStep.value = PhoneAuthStep.SendingCode
+        service.sendPhoneCode(
+            activity = activity,
+            phoneNumber = number,
+            resendToken = if (resend) phoneResendToken else null,
+            onCodeSent = { verificationId, token ->
+                phoneResendToken = token
+                _phoneAuthStep.value = PhoneAuthStep.CodeSent(number, verificationId)
+            },
+            onAutoVerified = { result ->
+                result.onSuccess { handleUserLoggedIn(it) }
+                    .onFailure { e ->
+                        _authErrorMessage.value = e.message
+                        _phoneAuthStep.value = PhoneAuthStep.Idle
                     }
-                }
-                (data["preferredReciter"] as? String)?.let { reciter ->
-                    if (reciter.isNotBlank()) _preferredReciter.value = reciter
-                }
+            },
+            onError = { message ->
+                _authErrorMessage.value = message
+                _phoneAuthStep.value = PhoneAuthStep.Idle
             }
+        )
+    }
+
+    /** Step 2 of phone sign-in: confirm the 6-digit SMS code. */
+    fun verifyPhoneCode(code: String) {
+        val service = authService ?: return
+        val step = _phoneAuthStep.value as? PhoneAuthStep.CodeSent ?: return
+        val digits = code.filter { it.isDigit() }
+        if (digits.length != 6) {
+            _authErrorMessage.value = "Enter the 6-digit code from the SMS."
+            return
+        }
+        viewModelScope.launch {
+            _authErrorMessage.value = null
+            _phoneAuthStep.value = PhoneAuthStep.Verifying
+            service.verifyPhoneCode(step.verificationId, digits)
+                .onSuccess { handleUserLoggedIn(it) }
+                .onFailure { e ->
+                    _authErrorMessage.value = e.message
+                    _phoneAuthStep.value = step
+                }
         }
     }
 
-    fun signInWithGoogle(webClientId: String? = null) {
-        val service = authService ?: return
-        viewModelScope.launch {
-            _isSigningIn.value = true
-            _authErrorMessage.value = null
-            val result = service.signInWithGoogle(webClientId)
-            result.onSuccess { user ->
-                handleUserLoggedIn(user)
-                syncProfileToFirestore()
-            }.onFailure { exception ->
-                _authErrorMessage.value = exception.message ?: "Sign-in could not be completed"
-            }
-            _isSigningIn.value = false
-        }
-    }
-
-    fun signInAsGuest() {
-        val service = authService ?: return
-        viewModelScope.launch {
-            _isSigningIn.value = true
-            _authErrorMessage.value = null
-            val result = service.signInAnonymously()
-            result.onSuccess { user ->
-                handleUserLoggedIn(user)
-                syncProfileToFirestore()
-            }.onFailure { exception ->
-                _authErrorMessage.value = exception.message ?: "Guest Sign-in failed"
-            }
-            _isSigningIn.value = false
-        }
+    fun cancelPhoneSignIn() {
+        _phoneAuthStep.value = PhoneAuthStep.Idle
+        _authErrorMessage.value = null
     }
 
     fun signOut() {
         val service = authService ?: return
         viewModelScope.launch {
             service.signOut()
-            _isFirebaseAuthenticated.value = false
-            _currentUserId.value = null
-            _userPhotoUrl.value = null
-            _userName.value = "Tariq Mahmood"
-            _userEmail.value = "tariq.user@gmail.com"
-            _currentUserRole.value = UserRole.NORMAL_USER
+            handleLoggedOut()
         }
     }
 
@@ -180,35 +236,23 @@ class ProfileViewModel(
         _authErrorMessage.value = null
     }
 
-    fun setUserRole(role: UserRole) {
-        _currentUserRole.value = role
-        if (!_isFirebaseAuthenticated.value) {
-            when (role) {
-                UserRole.NORMAL_USER -> {
-                    _userName.value = "Tariq Mahmood"
-                    _userEmail.value = "tariq.user@gmail.com"
-                }
-                UserRole.MOSQUE_MANAGER -> {
-                    _userName.value = "Hafiz Imran (Masjid Manager)"
-                    _userEmail.value = "manager@jamamasjid.org"
-                }
-                UserRole.ADMIN -> {
-                    _userName.value = "App Administrator"
-                    _userEmail.value = "admin@quransalah.org"
-                }
-            }
+    /** Admin only: grant a role to another user by email or phone. */
+    fun assignRole(emailOrPhone: String, role: UserRole) {
+        if (_currentUserRole.value != UserRole.ADMIN) return
+        viewModelScope.launch {
+            _roleAssignMessage.value = "Updating…"
+            val error = firestoreService?.assignRole(emailOrPhone, role.name)
+                ?: if (firestoreService == null) "Cloud database isn't available." else null
+            _roleAssignMessage.value = error ?: "${role.displayName} role given to ${emailOrPhone.trim()}."
         }
-        syncProfileToFirestore()
+    }
+
+    fun clearRoleAssignMessage() {
+        _roleAssignMessage.value = null
     }
 
     fun setReciter(reciter: String) {
         _preferredReciter.value = reciter
-        syncProfileToFirestore()
-    }
-
-    fun updateProfile(name: String, email: String) {
-        _userName.value = name
-        _userEmail.value = email
         syncProfileToFirestore()
     }
 
@@ -219,7 +263,7 @@ class ProfileViewModel(
                 userId = uid,
                 name = _userName.value,
                 email = _userEmail.value,
-                role = _currentUserRole.value.name,
+                phone = _userPhone.value,
                 reciter = _preferredReciter.value
             )
         }

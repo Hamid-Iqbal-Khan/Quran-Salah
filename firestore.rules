@@ -1,0 +1,49 @@
+rules_version = '2';
+
+// Firestore security rules for Quran & Salah.
+// Paste into Firebase console → Firestore Database → Rules, then Publish.
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function signedIn() {
+      return request.auth != null;
+    }
+
+    function myRole() {
+      return get(/databases/$(database)/documents/users/$(request.auth.uid)).data.get('role', 'NORMAL_USER');
+    }
+
+    function isAdmin() {
+      return signedIn() && myRole() == 'ADMIN';
+    }
+
+    function isMosqueStaff() {
+      return signedIn() && myRole() in ['MOSQUE_MANAGER', 'ADMIN'];
+    }
+
+    // One document per user. Users manage their own profile but can never set their own role;
+    // only an Admin can change "role".
+    match /users/{uid} {
+      allow read: if signedIn() && (request.auth.uid == uid || isAdmin());
+      allow create: if signedIn() && request.auth.uid == uid
+                    && !('role' in request.resource.data);
+      allow update: if isAdmin()
+                    || (signedIn() && request.auth.uid == uid
+                        && !request.resource.data.diff(resource.data).affectedKeys()
+                              .hasAny(['role', 'roleUpdatedAt']));
+      allow delete: if isAdmin();
+
+      // Private data: Last Seen, reading progress, prayer tracker
+      match /{subcollection=**} {
+        allow read, write: if signedIn() && request.auth.uid == uid;
+      }
+    }
+
+    // Mosque listings: everyone can read; signed-in users can submit; staff can edit/approve.
+    match /mosques/{mosqueId} {
+      allow read: if true;
+      allow create: if signedIn();
+      allow update, delete: if isMosqueStaff();
+    }
+  }
+}
