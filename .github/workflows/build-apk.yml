@@ -33,11 +33,20 @@ jobs:
         with:
           gradle-version: '9.3.1'
 
-      - name: Create debug keystore
+      - name: Signing key
+        env:
+          PREVIEW_KEYSTORE_B64: ${{ secrets.PREVIEW_KEYSTORE_B64 }}
         run: |
-          keytool -genkeypair -v -keystore debug.keystore -storepass android \
-            -alias androiddebugkey -keypass android -keyalg RSA -keysize 2048 \
-            -validity 10000 -dname "CN=Android Debug,O=Android,C=US"
+          if [ -n "$PREVIEW_KEYSTORE_B64" ]; then
+            # Permanent key from the repo secret: every build installs as an update
+            echo "$PREVIEW_KEYSTORE_B64" | base64 -d > debug.keystore
+            echo "Using permanent signing key from PREVIEW_KEYSTORE_B64"
+          else
+            echo "::warning::PREVIEW_KEYSTORE_B64 secret not set - using a one-off key (uninstall needed before installing)"
+            keytool -genkeypair -v -keystore debug.keystore -storepass android \
+              -alias androiddebugkey -keypass android -keyalg RSA -keysize 2048 \
+              -validity 10000 -dname "CN=Android Debug,O=Android,C=US"
+          fi
 
       - name: Build debug APK
         run: gradle :app:assembleDebug --stacktrace --no-configuration-cache

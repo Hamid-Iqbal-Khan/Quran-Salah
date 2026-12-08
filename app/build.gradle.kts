@@ -17,7 +17,8 @@ android {
     applicationId = "com.aistudio.quransalah.hknp"
     minSdk = 24
     targetSdk = 36
-    versionCode = 2
+    // CI builds count up automatically so each APK installs as an update
+    versionCode = System.getenv("GITHUB_RUN_NUMBER")?.toIntOrNull()?.plus(100) ?: 2
     versionName = "1.1"
 
     testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"

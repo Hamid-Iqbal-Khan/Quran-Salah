@@ -32,6 +32,7 @@ import androidx.compose.ui.text.*
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -100,6 +101,7 @@ fun MushafPageReader(
     arabicFontSize: Float,
     playbackState: AudioPlaybackState,
     bookmarks: List<com.example.data.local.BookmarkEntity>,
+    highlightedAyah: Pair<Int, Int>? = null,
     selectedLanguage: TranslationLanguage,
     onPlayAudio: (Ayah) -> Unit,
     onToggleBookmark: (Ayah) -> Unit,
@@ -193,6 +195,7 @@ fun MushafPageReader(
                     playingAyahNumber = playingAyahNumber,
                     selectedAyah = selectedAyahForAction,
                     bookmarks = bookmarks,
+                    highlightedAyah = highlightedAyah,
                     onAyahSelected = { ayah ->
                         selectedAyahForAction = if (selectedAyahForAction?.numberInSurah == ayah.numberInSurah) null else ayah
                     }
@@ -308,12 +311,15 @@ fun MushafPageReader(
 
                             // Bookmark Button
                             IconButton(
-                                onClick = { onToggleBookmark(ayah) },
+                                onClick = {
+                                    onToggleBookmark(ayah)
+                                    android.widget.Toast.makeText(context, "Marked as Last Seen", android.widget.Toast.LENGTH_SHORT).show()
+                                },
                                 modifier = Modifier.size(36.dp)
                             ) {
                                 Icon(
                                     imageVector = if (isBookmarked) Icons.Filled.Bookmark else Icons.Outlined.BookmarkBorder,
-                                    contentDescription = "Bookmark",
+                                    contentDescription = if (isBookmarked) "This is your Last Seen ayah" else "Mark as Last Seen",
                                     tint = if (isBookmarked) Color(0xFFFFD54F) else Color.White
                                 )
                             }
@@ -450,41 +456,81 @@ private fun MushafTopBarControls(
         border = androidx.compose.foundation.BorderStroke(1.dp, CleanMinBorder),
         modifier = Modifier.fillMaxWidth()
     ) {
-        Row(
+        // Two rows so nothing gets squeezed on narrow phones:
+        // [ Script ▾ ............ Show Meaning ]
+        // [ Page colour: ○ ○ ○ ●              ]
+        Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 12.dp, vertical = 8.dp),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
+                .padding(horizontal = 12.dp, vertical = 10.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
-            // Script Selector Pill
-            Surface(
-                shape = RoundedCornerShape(10.dp),
-                color = CleanMinPrimaryContainer,
-                modifier = Modifier.clickable { onChangeFont() }
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
             ) {
-                Row(
-                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
-                    verticalAlignment = Alignment.CenterVertically
+                // Script Selector Pill
+                Surface(
+                    shape = RoundedCornerShape(10.dp),
+                    color = CleanMinPrimaryContainer,
+                    modifier = Modifier
+                        .weight(1f, fill = false)
+                        .clickable { onChangeFont() }
                 ) {
-                    Icon(Icons.Filled.TextFields, contentDescription = null, tint = CleanMinPrimary, modifier = Modifier.size(14.dp))
+                    Row(
+                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Icon(Icons.Filled.TextFields, contentDescription = null, tint = CleanMinPrimary, modifier = Modifier.size(14.dp))
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text(
+                            text = selectedFont.displayName.substringBefore(" "),
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = CleanMinPrimary,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                        Spacer(modifier = Modifier.width(2.dp))
+                        Icon(Icons.Filled.ArrowDropDown, contentDescription = null, tint = CleanMinPrimary, modifier = Modifier.size(16.dp))
+                    }
+                }
+
+                Spacer(modifier = Modifier.width(8.dp))
+
+                // Switch to translations
+                OutlinedButton(
+                    onClick = onSwitchToTranslations,
+                    shape = RoundedCornerShape(10.dp),
+                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp),
+                    border = androidx.compose.foundation.BorderStroke(1.dp, CleanMinPrimary.copy(alpha = 0.5f))
+                ) {
+                    Icon(Icons.Filled.Translate, contentDescription = null, modifier = Modifier.size(14.dp), tint = CleanMinPrimary)
                     Spacer(modifier = Modifier.width(6.dp))
                     Text(
-                        text = selectedFont.displayName.substringBefore(" "),
+                        "Show Meaning",
                         fontSize = 12.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = CleanMinPrimary
+                        fontWeight = FontWeight.SemiBold,
+                        color = CleanMinPrimary,
+                        maxLines = 1,
+                        softWrap = false
                     )
-                    Spacer(modifier = Modifier.width(2.dp))
-                    Icon(Icons.Filled.ArrowDropDown, contentDescription = null, tint = CleanMinPrimary, modifier = Modifier.size(16.dp))
                 }
             }
 
-            // Theme Color Circles
+            // Page colour (theme) circles
             Row(
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
+                Text(
+                    text = "Page colour",
+                    fontSize = 11.sp,
+                    color = CleanMinTextMuted,
+                    maxLines = 1,
+                    softWrap = false
+                )
                 MushafPageTheme.values().forEach { theme ->
                     val isSelected = theme == currentTheme
                     Box(
@@ -500,18 +546,6 @@ private fun MushafTopBarControls(
                             .clickable { onThemeChange(theme) }
                     )
                 }
-            }
-
-            // Switch to translations
-            OutlinedButton(
-                onClick = onSwitchToTranslations,
-                shape = RoundedCornerShape(10.dp),
-                contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
-                border = androidx.compose.foundation.BorderStroke(1.dp, CleanMinPrimary.copy(alpha = 0.5f))
-            ) {
-                Icon(Icons.Filled.Translate, contentDescription = null, modifier = Modifier.size(13.dp), tint = CleanMinPrimary)
-                Spacer(modifier = Modifier.width(4.dp))
-                Text("Show Meaning", fontSize = 11.sp, fontWeight = FontWeight.SemiBold, color = CleanMinPrimary)
             }
         }
     }
@@ -535,14 +569,19 @@ private fun MushafBookPage(
     playingAyahNumber: Int?,
     selectedAyah: Ayah?,
     bookmarks: List<com.example.data.local.BookmarkEntity>,
+    highlightedAyah: Pair<Int, Int>? = null,
     onAyahSelected: (Ayah) -> Unit
 ) {
     // Build annotated string containing all ayahs continuously with distinct font and rosettes
-    val fullPageAnnotatedString = remember(pageAyahs, playingAyahNumber, selectedAyah, arabicFontSize, arabicFont, theme) {
+    val fullPageAnnotatedString = remember(pageAyahs, playingAyahNumber, selectedAyah, arabicFontSize, arabicFont, theme, bookmarks, highlightedAyah) {
         buildAnnotatedString {
             pageAyahs.forEachIndexed { index, ayah ->
                 val isPlaying = playingAyahNumber == ayah.numberInSurah
                 val isSelected = selectedAyah?.numberInSurah == ayah.numberInSurah
+                // "Last Seen" marker or the ayah the reader jumped to
+                val isLastSeen = bookmarks.any {
+                    it.surahNumber == ayah.surahNumber && it.ayahNumber == ayah.numberInSurah
+                } || highlightedAyah == (ayah.surahNumber to ayah.numberInSurah)
 
                 pushStringAnnotation(tag = "AYAH_CLICK", annotation = ayah.numberInSurah.toString())
 
@@ -552,6 +591,17 @@ private fun MushafBookPage(
                             background = Color(0xFF81C784).copy(alpha = 0.35f),
                             color = theme.rosetteColor,
                             fontWeight = FontWeight.Bold,
+                            fontFamily = fontFamily
+                        )
+                    ) {
+                        append(ayah.arabicText)
+                    }
+                } else if (isLastSeen && !isSelected) {
+                    withStyle(
+                        SpanStyle(
+                            background = Color(0xFFFFD54F).copy(alpha = 0.45f),
+                            color = theme.textMain,
+                            fontWeight = FontWeight.SemiBold,
                             fontFamily = fontFamily
                         )
                     ) {

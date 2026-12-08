@@ -28,7 +28,9 @@ fun BookmarksScreen(
     onOpenSurah: (surahNumber: Int, ayahNumber: Int) -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val bookmarks by quranViewModel.allBookmarks.collectAsState()
+    val lastSeen by quranViewModel.lastSeen.collectAsState()
+    // Only one "Last Seen" ayah is kept now
+    val bookmarks = listOfNotNull(lastSeen)
 
     Column(
         modifier = modifier
@@ -45,13 +47,13 @@ fun BookmarksScreen(
         ) {
             Column {
                 Text(
-                    text = "Bookmarked Ayahs",
+                    text = "Last Seen",
                     style = MaterialTheme.typography.titleLarge,
                     fontWeight = FontWeight.Bold,
                     color = CleanMinPrimary
                 )
                 Text(
-                    text = "Your saved verses and reflections for quick recitation",
+                    text = "Pick up your recitation exactly where you left off",
                     style = MaterialTheme.typography.bodySmall,
                     color = CleanMinTextMuted
                 )
@@ -97,13 +99,13 @@ fun BookmarksScreen(
                     )
                     Spacer(modifier = Modifier.height(16.dp))
                     Text(
-                        text = "No Bookmarked Ayahs",
+                        text = "No Last Seen Ayah",
                         style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.Bold
                     )
                     Spacer(modifier = Modifier.height(6.dp))
                     Text(
-                        text = "Tap the bookmark icon next to any verse while reciting the Quran to bookmark it here.",
+                        text = "While reading, tap the bookmark icon on an ayah to mark it as Last Seen. Marking a new ayah replaces the old one.",
                         style = MaterialTheme.typography.bodyMedium,
                         color = CleanMinTextMuted,
                         textAlign = androidx.compose.ui.text.style.TextAlign.Center
@@ -236,7 +238,7 @@ private fun BookmarkItemCard(
                     contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp)
                 ) {
                     Text(
-                        text = "Read Full Surah",
+                        text = "Continue Reading",
                         fontSize = 12.sp,
                         fontWeight = FontWeight.Bold,
                         color = CleanMinPrimary

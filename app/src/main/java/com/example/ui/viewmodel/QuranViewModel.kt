@@ -87,6 +87,15 @@ class QuranViewModel(
     val lastRead: StateFlow<LastReadEntity?> = quranRepository.lastRead
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), null)
 
+    /** The single "Last Seen" ayah (newest saved marker). Replaces the old multi-bookmark list. */
+    val lastSeen: StateFlow<BookmarkEntity?> = quranRepository.allBookmarks
+        .map { it.firstOrNull() }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), null)
+
+    /** Ayah to highlight in the reader after jumping to it (Continue Reading / Last Seen). */
+    private val _highlightedAyah = MutableStateFlow<Pair<Int, Int>?>(null)
+    val highlightedAyah: StateFlow<Pair<Int, Int>?> = _highlightedAyah.asStateFlow()
+
     val readingHistory: StateFlow<List<ReadingHistoryEntity>> = quranRepository.readingHistory
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
 
@@ -155,6 +164,7 @@ class QuranViewModel(
         val surah = surahs.find { it.number == surahNumber } ?: return
         _currentTarget.value = QuranReaderTarget.SurahTarget(surah)
         _pendingScrollTarget.value = if (initialAyahNumber > 1) surahNumber to initialAyahNumber else null
+        _highlightedAyah.value = if (initialAyahNumber > 1) surahNumber to initialAyahNumber else null
         loadAyahsForSurah(surahNumber)
     }
 
@@ -162,10 +172,12 @@ class QuranViewModel(
         val juz = juzList.find { it.juzNumber == juzNumber } ?: return
         _currentTarget.value = QuranReaderTarget.JuzTarget(juz)
         _pendingScrollTarget.value = null
+        _highlightedAyah.value = null
         loadAyahsForJuz(juzNumber)
     }
 
     fun closeReader() {
+        _highlightedAyah.value = null
         _currentTarget.value = null
         _currentAyahs.value = emptyList()
         audioPlayer.stop()
@@ -220,13 +232,25 @@ class QuranViewModel(
         }
     }
 
+    /**
+     * Marks this ayah as the single "Last Seen" position. Any previous marker is replaced;
+     * tapping the current Last Seen ayah again keeps it.
+     */
     fun toggleBookmark(ayah: Ayah, surahName: String) {
         viewModelScope.launch {
+            val existing = quranRepository.allBookmarks.first()
+            val alreadyLastSeen = existing.firstOrNull()?.let {
+                it.surahNumber == ayah.surahNumber && it.ayahNumber == ayah.numberInSurah
+            } ?: false
+            if (alreadyLastSeen && existing.size == 1) return@launch
+
+            existing.forEach { quranRepository.removeBookmark(it, currentUserId = _currentUserId.value) }
             quranRepository.toggleBookmark(
                 ayah,
                 surahDisplayName(ayah.surahNumber, surahName),
                 currentUserId = _currentUserId.value
             )
+            _highlightedAyah.value = ayah.surahNumber to ayah.numberInSurah
         }
     }
 

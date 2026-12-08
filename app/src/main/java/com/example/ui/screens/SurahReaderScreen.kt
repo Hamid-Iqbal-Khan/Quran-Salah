@@ -70,6 +70,8 @@ fun SurahReaderScreen(
     val showTransliteration by quranViewModel.showTransliteration.collectAsState()
     val playbackState by quranViewModel.playbackState.collectAsState()
     val bookmarks by quranViewModel.allBookmarks.collectAsState()
+    val lastSeen by quranViewModel.lastSeen.collectAsState()
+    val highlightedAyah by quranViewModel.highlightedAyah.collectAsState()
 
     var showFontDialog by remember { mutableStateOf(false) }
     var showFontSelectionDialog by remember { mutableStateOf(false) }
@@ -260,7 +262,8 @@ fun SurahReaderScreen(
                     arabicFont = selectedArabicFont,
                     arabicFontSize = arabicFontSize,
                     playbackState = playbackState,
-                    bookmarks = bookmarks,
+                    bookmarks = listOfNotNull(lastSeen),
+                    highlightedAyah = highlightedAyah,
                     selectedLanguage = selectedLanguage,
                     onPlayAudio = { quranViewModel.playAyahAudio(it) },
                     onToggleBookmark = { quranViewModel.toggleBookmark(it, surahTitle) },
@@ -353,9 +356,10 @@ fun SurahReaderScreen(
                                 (playbackState as AudioPlaybackState.Loading).surahNumber == ayah.surahNumber &&
                                 (playbackState as AudioPlaybackState.Loading).ayahNumber == ayah.numberInSurah
 
-                        val isBookmarked = bookmarks.any {
+                        // Only the single newest marker counts as "Last Seen"
+                        val isBookmarked = lastSeen?.let {
                             it.surahNumber == ayah.surahNumber && it.ayahNumber == ayah.numberInSurah
-                        }
+                        } ?: false
 
                         AyahItemCard(
                             ayah = ayah,
@@ -363,6 +367,7 @@ fun SurahReaderScreen(
                             isPlaying = isPlaying,
                             isLoadingAudio = isLoadingAudio,
                             isBookmarked = isBookmarked,
+                            isHighlighted = highlightedAyah == (ayah.surahNumber to ayah.numberInSurah),
                             language = selectedLanguage,
                             arabicFont = selectedArabicFont,
                             arabicFontSize = arabicFontSize,
@@ -373,6 +378,7 @@ fun SurahReaderScreen(
                                 quranViewModel.playAyahAudio(ayah)
                             },
                             onToggleBookmark = {
+                                android.widget.Toast.makeText(context, "Marked as Last Seen", android.widget.Toast.LENGTH_SHORT).show()
                                 quranViewModel.toggleBookmark(ayah, surahTitle)
                             },
                             onShare = {

@@ -56,6 +56,7 @@ fun HomeScreen(
     val context = LocalContext.current
     val prayerTimes by salahViewModel.prayerTimes.collectAsState()
     val lastRead by quranViewModel.lastRead.collectAsState()
+    val lastSeen by quranViewModel.lastSeen.collectAsState()
     val nearbyMosques by salahViewModel.nearbyMosques.collectAsState()
     val defaultMosque by salahViewModel.defaultMosque.collectAsState()
     val defaultMosqueId by salahViewModel.defaultMosqueId.collectAsState()
@@ -154,7 +155,7 @@ fun HomeScreen(
                         ) {
                             Icon(
                                 imageVector = Icons.Filled.Bookmark,
-                                contentDescription = "Bookmarks",
+                                contentDescription = "Last Seen",
                                 tint = CleanMinPrimary,
                                 modifier = Modifier.size(20.dp)
                             )
@@ -229,13 +230,16 @@ fun HomeScreen(
                 )
                 Spacer(modifier = Modifier.height(8.dp))
 
+                // "Last Seen" marker wins; otherwise fall back to the auto-saved reading position
+                val resumeSurah = lastSeen?.surahNumber ?: lastRead?.surahNumber ?: 1
+                val resumeAyah = lastSeen?.ayahNumber ?: lastRead?.ayahNumber ?: 1
+                val resumeInfo = quranViewModel.surahs.find { it.number == resumeSurah }
                 ContinueReadingCard(
-                    lastRead = lastRead,
-                    onContinue = {
-                        val surahNum = lastRead?.surahNumber ?: 1
-                        val ayahNum = lastRead?.ayahNumber ?: 1
-                        onOpenSurah(surahNum, ayahNum)
-                    }
+                    label = if (lastSeen != null) "LAST SEEN" else "LAST READ POSITION",
+                    title = resumeInfo?.nameEnglish ?: "Al-Fatihah",
+                    titleArabic = resumeInfo?.nameArabic ?: "الفاتحة",
+                    subtitle = "Surah $resumeSurah • Ayah $resumeAyah",
+                    onContinue = { onOpenSurah(resumeSurah, resumeAyah) }
                 )
             }
         }
@@ -347,7 +351,10 @@ fun HomeScreen(
 
 @Composable
 private fun ContinueReadingCard(
-    lastRead: LastReadEntity?,
+    label: String,
+    title: String,
+    titleArabic: String,
+    subtitle: String,
     onContinue: () -> Unit
 ) {
     Card(
@@ -368,19 +375,16 @@ private fun ContinueReadingCard(
                 modifier = Modifier
                     .align(Alignment.CenterEnd)
                     .offset(x = 24.dp)
-                    .size(145.dp),
+                    .size(130.dp),
                 color = CleanMinPrimary,
-                alpha = 0.15f
+                alpha = 0.12f
             )
 
-            Row(
+            Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(18.dp),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
+                    .padding(18.dp)
             ) {
-            Column(modifier = Modifier.weight(1f)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Box(
                         modifier = Modifier
@@ -398,7 +402,7 @@ private fun ContinueReadingCard(
                     }
                     Spacer(modifier = Modifier.width(8.dp))
                     Text(
-                        text = "LAST READ POSITION",
+                        text = label,
                         fontSize = 10.sp,
                         fontWeight = FontWeight.Bold,
                         letterSpacing = 1.sp,
@@ -408,54 +412,59 @@ private fun ContinueReadingCard(
                     )
                 }
 
-                Spacer(modifier = Modifier.height(8.dp))
+                Spacer(modifier = Modifier.height(10.dp))
 
-                val title = if (lastRead != null) {
-                    "Surah ${lastRead.surahName} (${lastRead.surahArabicName})"
-                } else {
-                    "Surah Al-Fatihah (الفَاتِحَة)"
+                // English name and Arabic name kept apart so mixed-direction text never overlaps
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = title,
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Bold,
+                        color = CleanMinOnPrimaryContainer,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f, fill = false)
+                    )
+                    Spacer(modifier = Modifier.width(10.dp))
+                    Text(
+                        text = titleArabic,
+                        fontSize = 18.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = CleanMinPrimary,
+                        maxLines = 1,
+                        softWrap = false
+                    )
                 }
-                Text(
-                    text = title,
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.Bold,
-                    color = CleanMinOnPrimaryContainer,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    softWrap = false
-                )
 
-                val sub = if (lastRead != null) {
-                    "Ayah ${lastRead.ayahNumber} • Juz ${lastRead.juzNumber}"
-                } else {
-                    "Ayah 1 • Juz 1"
-                }
                 Text(
-                    text = sub,
+                    text = subtitle,
                     fontSize = 12.sp,
                     color = CleanMinTextSecondary,
                     maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    softWrap = false
+                    overflow = TextOverflow.Ellipsis
                 )
-            }
 
-            Button(
-                onClick = onContinue,
-                shape = RoundedCornerShape(50),
-                colors = ButtonDefaults.buttonColors(containerColor = CleanMinPrimary),
-                contentPadding = PaddingValues(horizontal = 14.dp, vertical = 9.dp),
-                modifier = Modifier.testTag("continue_reading_btn")
-            ) {
-                Text("Resume", fontSize = 12.sp, fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false)
-                Spacer(modifier = Modifier.width(4.dp))
-                Icon(
-                    imageVector = Icons.Filled.ArrowForward,
-                    contentDescription = null,
-                    modifier = Modifier.size(14.dp)
-                )
+                Spacer(modifier = Modifier.height(12.dp))
+
+                Button(
+                    onClick = onContinue,
+                    shape = RoundedCornerShape(50),
+                    colors = ButtonDefaults.buttonColors(containerColor = CleanMinPrimary),
+                    contentPadding = PaddingValues(horizontal = 18.dp, vertical = 9.dp),
+                    modifier = Modifier.testTag("continue_reading_btn")
+                ) {
+                    Text("Resume", fontSize = 13.sp, fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false)
+                    Spacer(modifier = Modifier.width(6.dp))
+                    Icon(
+                        imageVector = Icons.Filled.ArrowForward,
+                        contentDescription = null,
+                        modifier = Modifier.size(15.dp)
+                    )
+                }
             }
-        }
         }
     }
 }

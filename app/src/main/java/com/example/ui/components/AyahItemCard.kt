@@ -46,6 +46,7 @@ fun AyahItemCard(
     translationFontSize: Float,
     showTransliteration: Boolean,
     showTranslation: Boolean = true,
+    isHighlighted: Boolean = false,
     onPlayAudio: () -> Unit,
     onToggleBookmark: () -> Unit,
     onShare: () -> Unit,
@@ -60,13 +61,20 @@ fun AyahItemCard(
             .testTag("ayah_card_${ayah.numberInSurah}")
             .clip(RoundedCornerShape(24.dp))
             .border(
-                width = if (isPlaying) 1.5.dp else 1.dp,
-                color = if (isPlaying) CleanMinPrimary else CleanMinBorder,
+                width = if (isPlaying || isHighlighted || isBookmarked) 2.dp else 1.dp,
+                color = when {
+                    isPlaying -> CleanMinPrimary
+                    isHighlighted || isBookmarked -> Color(0xFFC9A227)
+                    else -> CleanMinBorder
+                },
                 shape = RoundedCornerShape(24.dp)
             ),
         colors = CardDefaults.cardColors(
-            containerColor = if (isPlaying) CleanMinPrimaryContainer.copy(alpha = 0.35f)
-            else MaterialTheme.colorScheme.surface
+            containerColor = when {
+                isPlaying -> CleanMinPrimaryContainer.copy(alpha = 0.35f)
+                isHighlighted || isBookmarked -> Color(0xFFFFF8E1)
+                else -> MaterialTheme.colorScheme.surface
+            }
         ),
         elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
     ) {
@@ -95,6 +103,19 @@ fun AyahItemCard(
                         color = CleanMinOnPrimaryContainer,
                         fontWeight = FontWeight.Bold,
                         fontSize = 13.sp
+                    )
+                }
+
+                if (isBookmarked) {
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Text(
+                        text = "📍 Last Seen",
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = Color(0xFF8D6E00),
+                        maxLines = 1,
+                        softWrap = false,
+                        modifier = Modifier.weight(1f)
                     )
                 }
 
@@ -134,8 +155,8 @@ fun AyahItemCard(
                     ) {
                         Icon(
                             imageVector = if (isBookmarked) Icons.Filled.Bookmark else Icons.Outlined.BookmarkBorder,
-                            contentDescription = if (isBookmarked) "Remove Bookmark" else "Bookmark Ayah",
-                            tint = if (isBookmarked) CleanMinPrimary else CleanMinTextSecondary
+                            contentDescription = if (isBookmarked) "This is your Last Seen ayah" else "Mark as Last Seen",
+                            tint = if (isBookmarked) Color(0xFFC9A227) else CleanMinTextSecondary
                         )
                     }
 
