@@ -143,23 +143,6 @@ fun HomeScreen(
                                 modifier = Modifier.size(26.dp)
                             )
                         }
-
-                        IconButton(
-                            onClick = onNavigateToBookmarks,
-                            modifier = Modifier
-                                .size(44.dp)
-                                .clip(CircleShape)
-                                .background(CleanMinSurfaceVariant)
-                                .border(1.dp, CleanMinBorder, CircleShape)
-                                .testTag("home_bookmarks_button")
-                        ) {
-                            Icon(
-                                imageVector = Icons.Filled.Bookmark,
-                                contentDescription = "Go to Last Seen ayah",
-                                tint = CleanMinPrimary,
-                                modifier = Modifier.size(20.dp)
-                            )
-                        }
                     }
                 }
 
