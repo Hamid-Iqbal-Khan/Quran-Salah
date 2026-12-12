@@ -155,6 +155,16 @@ class MainActivity : ComponentActivity() {
             }
         }
 
+        val hadithLibraryViewModelFactory = object : ViewModelProvider.Factory {
+            @Suppress("UNCHECKED_CAST")
+            override fun <T : ViewModel> create(modelClass: Class<T>): T {
+                return com.example.ui.viewmodel.HadithLibraryViewModel(
+                    com.example.data.hadith.HadithLibrary(applicationContext),
+                    applicationContext.getSharedPreferences("hadith_library", MODE_PRIVATE)
+                ) as T
+            }
+        }
+
         val profileViewModelFactory = object : ViewModelProvider.Factory {
             @Suppress("UNCHECKED_CAST")
             override fun <T : ViewModel> create(modelClass: Class<T>): T {
@@ -181,6 +191,8 @@ class MainActivity : ComponentActivity() {
                 val salahViewModel: SalahViewModel = viewModel(factory = salahViewModelFactory)
                 val mosqueViewModel: MosqueViewModel = viewModel(factory = mosqueViewModelFactory)
                 val hadithViewModel: HadithViewModel = viewModel(factory = hadithViewModelFactory)
+                val hadithLibraryViewModel: com.example.ui.viewmodel.HadithLibraryViewModel =
+                    viewModel(factory = hadithLibraryViewModelFactory)
                 val profileViewModel: ProfileViewModel = viewModel(factory = profileViewModelFactory)
                 val qiblaViewModel: QiblaViewModel = viewModel(factory = qiblaViewModelFactory)
 
@@ -351,8 +363,10 @@ class MainActivity : ComponentActivity() {
                                                                 quranViewModel.openJuz(juzNum)
                                                             }
                                                         )
-                                                        NavigationDestination.HADITH -> HadithScreen(
-                                                            viewModel = hadithViewModel
+                                                        NavigationDestination.HADITH -> com.example.ui.screens.HadithLibraryScreen(
+                                                            viewModel = hadithLibraryViewModel,
+                                                            prayerTimes = salahViewModel.prayerTimes.collectAsState().value,
+                                                            selectedHadithsContent = { HadithScreen(viewModel = hadithViewModel) }
                                                         )
                                                         NavigationDestination.SALAH -> SalahScreen(
                                                             salahViewModel = salahViewModel,
