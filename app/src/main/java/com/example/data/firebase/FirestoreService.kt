@@ -33,9 +33,6 @@ class FirestoreService(private val context: Context) {
         }
     }
 
-    val isAvailable: Boolean
-        get() = firestore != null
-
     // -------------------------------------------------------------
     // USER SYNC: Bookmarks
     // -------------------------------------------------------------
