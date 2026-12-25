@@ -189,18 +189,6 @@ private fun LibraryHome(viewModel: HadithLibraryViewModel, prayerTimes: DailyPra
             }
         }
 
-        item {
-            Text(
-                text = "Source: hadith-api by Fawaz Ahmed (sunnah.com numbering). Grades by scholars such as " +
-                    "Al-Albani and Zubair Ali Zai are shown for the Sunan books.",
-                fontSize = 11.sp,
-                color = CleanMinTextMuted,
-                textAlign = TextAlign.Center,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 24.dp, vertical = 16.dp)
-            )
-        }
     }
 
     bookToRemove?.let { c ->

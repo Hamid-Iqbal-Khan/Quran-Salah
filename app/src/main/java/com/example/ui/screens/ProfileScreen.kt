@@ -512,20 +512,27 @@ fun ProfileScreen(
                 }
             }
 
-            // Credits for the Quran script used in the reader
+            // About this app (Sources & Credits live inside it)
             item {
-                Text(
-                    text = "Indo-Pak Quran text & font: \"Naskh Nastaleeq IndoPak\" by Ayman Siddiqui & R. Siddiqua " +
-                        "for QuranWBW.com and Quran.com — used with gratitude as Sadaqa-e-Jaria. " +
-                        "Translations: Saheeh International (English), Suhel Farooq Khan & Saifur Rahman Nadwi (Hindi), Fateh Muhammad Jalandhry (Urdu).",
-                    fontSize = 11.sp,
-                    lineHeight = 15.sp,
-                    color = CleanMinTextMuted,
-                    textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                var showAbout by remember { mutableStateOf(false) }
+                TextButton(
+                    onClick = { showAbout = true },
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = 8.dp, vertical = 12.dp)
-                )
+                        .padding(vertical = 4.dp)
+                ) {
+                    Icon(
+                        imageVector = Icons.Filled.Info,
+                        contentDescription = null,
+                        tint = CleanMinTextMuted,
+                        modifier = Modifier.size(16.dp)
+                    )
+                    Spacer(modifier = Modifier.width(6.dp))
+                    Text("About this app", fontSize = 13.sp, color = CleanMinTextMuted)
+                }
+                if (showAbout) {
+                    AboutAppDialog(onDismiss = { showAbout = false })
+                }
             }
         }
     }
