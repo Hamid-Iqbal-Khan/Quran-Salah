@@ -216,7 +216,7 @@ fun DefaultMosqueCard(
                                 // Where the prayer times above come from
                                 Text(
                                     text = if (defaultMosque.hasOwnTimes) "🕌 Mosque's own jamaat times"
-                                    else "🕒 Calculated times (Hanafi) — mosque hasn't added times yet",
+                                    else "🕒 Hanafi calculated times",
                                     color = if (defaultMosque.hasOwnTimes) CleanMinPrimary else CleanMinTextMuted,
                                     fontSize = 10.5.sp,
                                     fontWeight = FontWeight.SemiBold,
@@ -439,11 +439,12 @@ private fun AtmosphericPrayerBannerSection(
     }
 
     // Displayed timings for the 5 daily prayers
-    val fajrTimeStr = defaultMosque?.fajrTime ?: prayerTimes?.fajr ?: "05:15 AM"
-    val dhuhrTimeStr = defaultMosque?.dhuhrTime ?: prayerTimes?.dhuhr ?: "01:15 PM"
-    val asrTimeStr = defaultMosque?.asrTime ?: prayerTimes?.asr ?: "05:00 PM"
-    val maghribTimeStr = defaultMosque?.maghribTime ?: prayerTimes?.maghrib ?: "06:45 PM"
-    val ishaTimeStr = defaultMosque?.ishaTime ?: prayerTimes?.isha ?: "08:15 PM"
+    // prayerTimes already holds the mosque's own times where it has them, Hanafi times otherwise
+    val fajrTimeStr = prayerTimes?.fajr?.takeIf { it.isNotBlank() } ?: defaultMosque?.fajrTime.orEmpty()
+    val dhuhrTimeStr = prayerTimes?.dhuhr?.takeIf { it.isNotBlank() } ?: defaultMosque?.dhuhrTime.orEmpty()
+    val asrTimeStr = prayerTimes?.asr?.takeIf { it.isNotBlank() } ?: defaultMosque?.asrTime.orEmpty()
+    val maghribTimeStr = prayerTimes?.maghrib?.takeIf { it.isNotBlank() } ?: defaultMosque?.maghribTime.orEmpty()
+    val ishaTimeStr = prayerTimes?.isha?.takeIf { it.isNotBlank() } ?: defaultMosque?.ishaTime.orEmpty()
 
     val displayedPrayers = listOf(
         "Fajr" to fajrTimeStr,

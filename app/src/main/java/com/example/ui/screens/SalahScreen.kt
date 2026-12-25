@@ -79,6 +79,7 @@ fun SalahScreen(
     var showLocationDialog by remember { mutableStateOf(false) }
     var showNearbyMosquesSheet by remember { mutableStateOf(false) }
     var addMosquePrefill by remember { mutableStateOf<com.example.data.model.Mosque?>(null) }
+    var onlineSearchFor by remember { mutableStateOf<String?>(null) }
 
     // Check notification permission (Android 13+)
     var hasNotificationPermission by remember {
@@ -432,8 +433,30 @@ fun SalahScreen(
                             .fillMaxWidth()
                             .testTag("mosque_search_input"),
                         shape = RoundedCornerShape(20.dp),
-                        singleLine = true
+                        singleLine = true,
+                        keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(
+                            imeAction = androidx.compose.ui.text.input.ImeAction.Search
+                        ),
+                        keyboardActions = androidx.compose.foundation.text.KeyboardActions(onSearch = {
+                            if (searchQuery.isNotBlank()) onlineSearchFor = searchQuery
+                        })
                     )
+
+                    if (searchQuery.trim().length >= 2) {
+                        TextButton(
+                            onClick = { onlineSearchFor = searchQuery },
+                            contentPadding = PaddingValues(horizontal = 6.dp)
+                        ) {
+                            Icon(Icons.Filled.TravelExplore, contentDescription = null, modifier = Modifier.size(18.dp))
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Text(
+                                text = "Not listed? Search \"${searchQuery.trim()}\" online near you",
+                                fontSize = 13.sp,
+                                maxLines = 1,
+                                overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
+                            )
+                        }
+                    }
 
                     Spacer(modifier = Modifier.height(8.dp))
 
@@ -493,9 +516,22 @@ fun SalahScreen(
                             )
                             Spacer(modifier = Modifier.height(8.dp))
                             Text(
-                                text = "No mosques matching criteria.",
+                                text = if (searchQuery.isNotBlank()) "\"${searchQuery.trim()}\" isn't in the app yet."
+                                else "No mosques matching criteria.",
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
+                            if (searchQuery.isNotBlank()) {
+                                Spacer(modifier = Modifier.height(10.dp))
+                                Button(
+                                    onClick = { onlineSearchFor = searchQuery },
+                                    shape = RoundedCornerShape(12.dp),
+                                    colors = ButtonDefaults.buttonColors(containerColor = CleanMinPrimary)
+                                ) {
+                                    Icon(Icons.Filled.TravelExplore, contentDescription = null, modifier = Modifier.size(18.dp))
+                                    Spacer(modifier = Modifier.width(6.dp))
+                                    Text("Search online near you")
+                                }
+                            }
                         }
                     }
                 }
@@ -632,6 +668,24 @@ fun SalahScreen(
     }
 
     // Add a mosque / add jamaat times (any signed-in user; Admin approves)
+    onlineSearchFor?.let { q ->
+        com.example.ui.components.MosqueSearchDialog(
+            salahViewModel = salahViewModel,
+            initialQuery = q,
+            onDismiss = { onlineSearchFor = null },
+            onAddTimes = { mosque ->
+                onlineSearchFor = null
+                addMosquePrefill = mosque
+                showAddMosqueDialog = true
+            },
+            onAddMosque = {
+                onlineSearchFor = null
+                addMosquePrefill = null
+                showAddMosqueDialog = true
+            }
+        )
+    }
+
     if (showAddMosqueDialog) {
         com.example.ui.components.AddMosqueDialog(
             salahViewModel = salahViewModel,

@@ -22,7 +22,7 @@ object LocalMosqueFetcher {
 
     private const val TAG = "LocalMosqueFetcher"
     private const val OVERPASS_URL = "https://overpass-api.de/api/interpreter"
-    private const val KEY_CACHE_V2 = "cache_v2_real_mosques_only"
+    private const val KEY_CACHE_V2 = "cache_v3_all_nearby_mosques"
 
     /**
      * Automatically fetches mosques based on the user's location coordinates.
@@ -49,9 +49,9 @@ object LocalMosqueFetcher {
         if (!forceRefresh) {
             val existing = mosqueDao.getPublicMosques().first()
             val localExisting = existing.filter {
-                calculateDistanceKm(lat, lon, it.latitude, it.longitude) <= 25.0
+                calculateDistanceKm(lat, lon, it.latitude, it.longitude) <= 5.0
             }
-            if (localExisting.size >= 3) {
+            if (localExisting.size >= 5) {
                 Log.d(TAG, "Already have ${localExisting.size} mosques in database for $cityName")
                 return@withContext localExisting
             }
@@ -87,7 +87,7 @@ object LocalMosqueFetcher {
 
         // 5. Save to database
         if (fetchedList.isNotEmpty()) {
-            mosqueDao.insertMosques(fetchedList)
+            mosqueDao.insertMosques(withoutDuplicates(fetchedList, mosqueDao.getPublicMosques().first()))
         }
 
         fetchedList
@@ -100,19 +100,19 @@ object LocalMosqueFetcher {
         location: UserLocation
     ): List<MosqueEntity> {
         val query = """
-            [out:json][timeout:10];
+            [out:json][timeout:20];
             (
-              node["amenity"="place_of_worship"]["religion"="muslim"](around:20000,$lat,$lon);
-              way["amenity"="place_of_worship"]["religion"="muslim"](around:20000,$lat,$lon);
+              nwr["amenity"="place_of_worship"]["religion"="muslim"](around:12000,$lat,$lon);
+              nwr["building"="mosque"](around:12000,$lat,$lon);
             );
-            out center 25;
+            out center 600;
         """.trimIndent()
 
         val url = URL(OVERPASS_URL)
         val conn = url.openConnection() as HttpURLConnection
         conn.requestMethod = "POST"
-        conn.connectTimeout = 8000
-        conn.readTimeout = 8000
+        conn.connectTimeout = 10000
+        conn.readTimeout = 25000
         conn.doOutput = true
         conn.setRequestProperty("Content-Type", "application/x-www-form-urlencoded")
         conn.setRequestProperty("User-Agent", "QuranSalahCompanion/1.0")
@@ -253,6 +253,177 @@ object LocalMosqueFetcher {
         }
 
         return results
+    }
+
+    /** Drops entries that are already stored (same spot, within ~40 m) or repeated in the list. */
+    private fun withoutDuplicates(fresh: List<MosqueEntity>, existing: List<MosqueEntity>): List<MosqueEntity> {
+        val kept = mutableListOf<MosqueEntity>()
+        for (m in fresh) {
+            val dup = (existing + kept).any { calculateDistanceKm(it.latitude, it.longitude, m.latitude, m.longitude) < 0.04 }
+            if (!dup) kept.add(m)
+        }
+        return kept
+    }
+
+    /**
+     * Searches the internet for a mosque by name around the user's location (about 35 km):
+     * the phone's map search (Google's on most Android phones), OpenStreetMap's name search and
+     * OpenStreetMap's geocoder. Results are not saved; call [saveFound] for the one the user picks.
+     */
+    suspend fun searchOnline(
+        context: Context,
+        query: String,
+        location: UserLocation
+    ): List<MosqueEntity> = withContext(Dispatchers.IO) {
+        val lat = location.latitude
+        val lon = location.longitude
+        val found = mutableListOf<MosqueEntity>()
+        val tokens = com.example.data.model.mosqueSearchTokens(query)
+
+        // a) Phone map search (Google on most Android phones), limited to the area around the user
+        if (Geocoder.isPresent()) {
+            try {
+                val geocoder = Geocoder(context, Locale.getDefault())
+                val d = 0.35
+                val queries = listOf(query, "$query ${location.cityName}").distinct()
+                for (q in queries) {
+                    @Suppress("DEPRECATION")
+                    val list = geocoder.getFromLocationName(q, 10, lat - d, lon - d, lat + d, lon + d) ?: emptyList()
+                    for (addr in list) {
+                        val name = addr.featureName?.takeIf { it.isNotBlank() && !it.matches(Regex("^[0-9-/ ]+$")) } ?: query
+                        found += entity(
+                            name = if (com.example.data.model.mosqueMatchesSearch(query, name)) name else query.trim(),
+                            address = addr.getAddressLine(0) ?: "",
+                            mLat = addr.latitude, mLon = addr.longitude, userLat = lat, userLon = lon
+                        )
+                    }
+                    if (found.isNotEmpty()) break
+                }
+            } catch (e: Exception) {
+                Log.w(TAG, "Geocoder search error: ${e.message}")
+            }
+        }
+
+        // b) OpenStreetMap: places of worship whose name contains the search words
+        if (tokens.isNotEmpty()) {
+            try {
+                // tokens are letters/digits only, so they are safe inside the regex
+                val rx = tokens.joinToString("|")
+                val q = """
+                    [out:json][timeout:20];
+                    (
+                      nwr["amenity"="place_of_worship"]["name"~"$rx",i](around:35000,$lat,$lon);
+                      nwr["building"="mosque"]["name"~"$rx",i](around:35000,$lat,$lon);
+                      nwr["amenity"="place_of_worship"]["name:en"~"$rx",i](around:35000,$lat,$lon);
+                    );
+                    out center 60;
+                """.trimIndent()
+                val json = postOverpass(q)
+                val elements = json?.optJSONArray("elements")
+                if (elements != null) {
+                    for (i in 0 until elements.length()) {
+                        val el = elements.optJSONObject(i) ?: continue
+                        val tags = el.optJSONObject("tags") ?: continue
+                        val mLat = el.optDouble("lat").takeIf { !it.isNaN() && it != 0.0 }
+                            ?: el.optJSONObject("center")?.optDouble("lat") ?: continue
+                        val mLon = el.optDouble("lon").takeIf { !it.isNaN() && it != 0.0 }
+                            ?: el.optJSONObject("center")?.optDouble("lon") ?: continue
+                        val name = tags.optString("name").ifBlank { tags.optString("name:en") }
+                        if (name.isBlank()) continue
+                        val religion = tags.optString("religion")
+                        if (religion.isNotBlank() && religion != "muslim") continue
+                        val address = listOf(tags.optString("addr:street"), tags.optString("addr:suburb"), tags.optString("addr:city"))
+                            .filter { it.isNotBlank() }.joinToString(", ")
+                        found += entity(name, address, mLat, mLon, lat, lon)
+                    }
+                }
+            } catch (e: Exception) {
+                Log.w(TAG, "Overpass name search error: ${e.message}")
+            }
+        }
+
+        // c) OpenStreetMap geocoder (Nominatim), bounded to the area around the user
+        try {
+            val d = 0.35
+            val url = URL(
+                "https://nominatim.openstreetmap.org/search?format=jsonv2&limit=10&bounded=1" +
+                    "&viewbox=${lon - d},${lat + d},${lon + d},${lat - d}" +
+                    "&q=" + java.net.URLEncoder.encode(query, "UTF-8")
+            )
+            val conn = url.openConnection() as HttpURLConnection
+            conn.connectTimeout = 8000
+            conn.readTimeout = 10000
+            conn.setRequestProperty("User-Agent", "QuranSalahCompanion/1.5 (Android)")
+            if (conn.responseCode == 200) {
+                val body = BufferedReader(InputStreamReader(conn.inputStream)).use { it.readText() }
+                val arr = org.json.JSONArray(body)
+                for (i in 0 until arr.length()) {
+                    val o = arr.optJSONObject(i) ?: continue
+                    val mLat = o.optString("lat").toDoubleOrNull() ?: continue
+                    val mLon = o.optString("lon").toDoubleOrNull() ?: continue
+                    val display = o.optString("display_name")
+                    val name = o.optString("name").ifBlank { display.substringBefore(",") }.ifBlank { query.trim() }
+                    found += entity(name, display.substringAfter(", ", ""), mLat, mLon, lat, lon)
+                }
+            }
+            conn.disconnect()
+        } catch (e: Exception) {
+            Log.w(TAG, "Nominatim search error: ${e.message}")
+        }
+
+        // Merge results for the same building (within ~60 m), prefer names that match the search
+        val merged = mutableListOf<MosqueEntity>()
+        found.sortedByDescending { com.example.data.model.mosqueMatchesSearch(query, it.name, it.address) }
+            .forEach { m ->
+                if (merged.none { calculateDistanceKm(it.latitude, it.longitude, m.latitude, m.longitude) < 0.06 }) merged += m
+            }
+        merged.sortedBy { it.distanceKm }.take(25)
+    }
+
+    /** Saves a mosque the user picked from an online search so it shows in the app from now on. */
+    suspend fun saveFound(mosqueDao: MosqueDao, entity: MosqueEntity): Long = withContext(Dispatchers.IO) {
+        val existing = mosqueDao.getPublicMosques().first()
+            .firstOrNull { calculateDistanceKm(it.latitude, it.longitude, entity.latitude, entity.longitude) < 0.04 }
+        existing?.id ?: mosqueDao.insertMosque(entity.copy(id = 0))
+    }
+
+    private fun postOverpass(query: String): JSONObject? {
+        val conn = URL(OVERPASS_URL).openConnection() as HttpURLConnection
+        conn.requestMethod = "POST"
+        conn.connectTimeout = 10000
+        conn.readTimeout = 25000
+        conn.doOutput = true
+        conn.setRequestProperty("Content-Type", "application/x-www-form-urlencoded")
+        conn.setRequestProperty("User-Agent", "QuranSalahCompanion/1.5")
+        OutputStreamWriter(conn.outputStream).use { it.write("data=" + java.net.URLEncoder.encode(query, "UTF-8")) }
+        val ok = conn.responseCode == 200
+        val body = if (ok) BufferedReader(InputStreamReader(conn.inputStream)).use { it.readText() } else null
+        conn.disconnect()
+        return body?.let { JSONObject(it) }
+    }
+
+    private fun entity(name: String, address: String, mLat: Double, mLon: Double, userLat: Double, userLon: Double): MosqueEntity {
+        val dist = calculateDistanceKm(userLat, userLon, mLat, mLon)
+        return MosqueEntity(
+            id = 0,
+            name = name,
+            address = address,
+            latitude = mLat,
+            longitude = mLon,
+            mapsUrl = "https://maps.google.com/?q=$mLat,$mLon",
+            fajrTime = "", dhuhrTime = "", asrTime = "", maghribTime = "", ishaTime = "",
+            jumuahTime1 = "", jumuahTime2 = "",
+            contactPhone = "",
+            hasWuduFacility = true,
+            hasWomenPrayerArea = false,
+            hasParking = false,
+            hasWheelchairAccess = false,
+            status = "APPROVED",
+            managerEmail = "",
+            managerName = "",
+            isVisible = true,
+            distanceKm = (dist * 10).roundToInt() / 10.0
+        )
     }
 
     private fun generateLocalMosques(

@@ -111,3 +111,31 @@ fun DailyPrayerTimes.withMosqueTimes(
         timesSource = "Jamaat times • ${mosque.name}"
     )
 }
+
+
+// ---------------- Mosque name search ----------------
+
+private val GENERIC_MOSQUE_WORDS = setOf(
+    "masjid", "masjide", "masjed", "masjidh", "musjid", "mosque", "mosq", "jama", "jame", "jamia", "jamiya",
+    "jamea", "jami", "e", "al", "ul", "the", "of", "near", "shareef", "sharif", "jumma", "juma", "eidgah", "idgah"
+)
+
+/**
+ * Meaningful words of a mosque search, lower-cased, with generic words ("masjid", "mosque", "jama"...) removed
+ * and a light stem so "Alamgiri" also finds "Alamgir" (and the other way round).
+ */
+fun mosqueSearchTokens(query: String): List<String> {
+    val words = query.lowercase().split(Regex("[^\\p{L}\\p{N}]+")).filter { it.isNotBlank() }
+    val meaningful = words.filter { it !in GENERIC_MOSQUE_WORDS && it.length >= 3 }
+    val base = meaningful.ifEmpty { words.filter { it.length >= 3 } }
+    return base.map { w -> if (w.length > 4 && (w.endsWith("i") || w.endsWith("e") || w.endsWith("a"))) w.dropLast(1) else w }
+        .distinct()
+}
+
+/** True when every meaningful word of [query] appears in the mosque's name or address. */
+fun mosqueMatchesSearch(query: String, name: String, address: String = ""): Boolean {
+    val tokens = mosqueSearchTokens(query)
+    if (tokens.isEmpty()) return query.isBlank() || name.contains(query.trim(), ignoreCase = true)
+    val hay = (name + " " + address).lowercase()
+    return tokens.all { hay.contains(it) }
+}

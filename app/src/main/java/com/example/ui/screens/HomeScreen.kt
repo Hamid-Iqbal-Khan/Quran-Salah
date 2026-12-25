@@ -68,6 +68,7 @@ fun HomeScreen(
     var showNearbyMosquesSheet by remember { mutableStateOf(false) }
     var showAddMosqueDialog by remember { mutableStateOf(false) }
     var addMosquePrefill by remember { mutableStateOf<com.example.data.model.Mosque?>(null) }
+    var showMosqueSearch by remember { mutableStateOf(false) }
     var showSelectDefaultMosqueDialog by remember { mutableStateOf(false) }
     var showLocationSelectionDialog by remember { mutableStateOf(false) }
     var selectedMosqueForDialog by remember { mutableStateOf<Mosque?>(null) }
@@ -129,6 +130,24 @@ fun HomeScreen(
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
+                        // Mosque search: app list first, then online around the user
+                        IconButton(
+                            onClick = { showMosqueSearch = true },
+                            modifier = Modifier
+                                .size(44.dp)
+                                .clip(CircleShape)
+                                .background(CleanMinSurfaceVariant)
+                                .border(1.dp, CleanMinBorder, CircleShape)
+                                .testTag("home_mosque_search_button")
+                        ) {
+                            Icon(
+                                imageVector = Icons.Filled.Search,
+                                contentDescription = "Search mosque",
+                                tint = CleanMinPrimary,
+                                modifier = Modifier.size(24.dp)
+                            )
+                        }
+
                         // Holy Kaaba Icon Button: opens Qibla Direction Compass
                         IconButton(
                             onClick = onNavigateToQibla,
@@ -298,6 +317,23 @@ fun HomeScreen(
     }
 
     // Add a mosque / add jamaat times (any signed-in user; Admin approves)
+    if (showMosqueSearch) {
+        com.example.ui.components.MosqueSearchDialog(
+            salahViewModel = salahViewModel,
+            onDismiss = { showMosqueSearch = false },
+            onAddTimes = { mosque ->
+                showMosqueSearch = false
+                addMosquePrefill = mosque
+                showAddMosqueDialog = true
+            },
+            onAddMosque = {
+                showMosqueSearch = false
+                addMosquePrefill = null
+                showAddMosqueDialog = true
+            }
+        )
+    }
+
     if (showAddMosqueDialog) {
         com.example.ui.components.AddMosqueDialog(
             salahViewModel = salahViewModel,

@@ -52,7 +52,7 @@ class SalahViewModel(
             community.none { c -> calculateDistanceBetween(o.latitude, o.longitude, c.latitude, c.longitude) < 0.08 }
         }
         community + osmFiltered
-    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+    }.stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
 
     // Signed-in user (set by MainActivity) — needed to submit a mosque
     private var currentUserId: String? = null
@@ -141,7 +141,8 @@ class SalahViewModel(
         }.filter { mosque ->
             val matchesQuery = query.isBlank() ||
                     mosque.name.contains(query, ignoreCase = true) ||
-                    mosque.address.contains(query, ignoreCase = true)
+                    mosque.address.contains(query, ignoreCase = true) ||
+                    mosqueMatchesSearch(query, mosque.name, mosque.address)
             val matchesWomen = !women || mosque.hasWomenPrayerArea
             val matchesParking = !parking || mosque.hasParking
             val matchesWheelchair = !wheelchair || mosque.hasWheelchairAccess
@@ -283,6 +284,109 @@ class SalahViewModel(
     /**
      * Automatically fetches mosques around the user's current coordinates/city.
      */
+    // ---- Mosque search: the app's own list first, then online around the user ----
+
+    data class MosqueSearchState(
+        val query: String = "",
+        val inApp: List<Mosque> = emptyList(),
+        val online: List<Mosque> = emptyList(),
+        val searchingOnline: Boolean = false,
+        val onlineSearched: Boolean = false
+    )
+
+    private val _mosqueSearch = MutableStateFlow(MosqueSearchState())
+    val mosqueSearch: StateFlow<MosqueSearchState> = _mosqueSearch.asStateFlow()
+    private var onlineSearchJob: kotlinx.coroutines.Job? = null
+
+    /** Searches the app's list as you type; goes online by itself when nothing is found in the app. */
+    fun searchMosques(query: String) {
+        val loc = userLocation.value
+        val inApp = if (query.isBlank()) emptyList() else publicMosques.value
+            .filter { mosqueMatchesSearch(query, it.name, it.address) || it.name.contains(query.trim(), ignoreCase = true) }
+            .map { m ->
+                val dist = calculateDistanceBetween(loc.latitude, loc.longitude, m.latitude, m.longitude)
+                m.copy(distanceKm = (dist * 10).roundToInt() / 10.0, isDefault = m.id == defaultMosqueId.value)
+            }
+            .sortedBy { it.distanceKm }
+        onlineSearchJob?.cancel()
+        _mosqueSearch.value = MosqueSearchState(query = query, inApp = inApp)
+        if (query.trim().length >= 3 && inApp.isEmpty()) {
+            onlineSearchJob = viewModelScope.launch {
+                delay(700) // wait until the user stops typing
+                runOnlineSearch(query)
+            }
+        }
+    }
+
+    /** "Search online" button: looks the name up on the internet even when the app has matches. */
+    fun searchMosquesOnline() {
+        val q = _mosqueSearch.value.query
+        if (q.isBlank()) return
+        onlineSearchJob?.cancel()
+        onlineSearchJob = viewModelScope.launch { runOnlineSearch(q) }
+    }
+
+    private suspend fun runOnlineSearch(query: String) {
+        val ctx = appContext ?: return
+        _mosqueSearch.value = _mosqueSearch.value.copy(searchingOnline = true)
+        val results = try {
+            LocalMosqueFetcher.searchOnline(ctx, query, userLocation.value)
+        } catch (e: Exception) {
+            emptyList()
+        }
+        if (_mosqueSearch.value.query != query) return
+        val inApp = _mosqueSearch.value.inApp
+        val online = results
+            // hide results that are the same building as a mosque already shown from the app
+            .filter { r -> inApp.none { calculateDistanceBetween(it.latitude, it.longitude, r.latitude, r.longitude) < 0.06 } }
+            .mapIndexed { i, e ->
+                Mosque(
+                    id = -(1000L + i), // temporary id until saved
+                    name = e.name,
+                    address = e.address,
+                    latitude = e.latitude,
+                    longitude = e.longitude,
+                    mapsUrl = e.mapsUrl,
+                    hasWomenPrayerArea = false,
+                    hasParking = false,
+                    hasWheelchairAccess = false,
+                    distanceKm = e.distanceKm
+                )
+            }
+        _mosqueSearch.value = _mosqueSearch.value.copy(online = online, searchingOnline = false, onlineSearched = true)
+    }
+
+    fun clearMosqueSearch() {
+        onlineSearchJob?.cancel()
+        _mosqueSearch.value = MosqueSearchState()
+    }
+
+    /**
+     * Makes a search result your default mosque. A result found online is saved into the app first,
+     * so it shows in your nearby list from now on.
+     */
+    fun chooseSearchResult(mosque: Mosque, onSaved: (Mosque) -> Unit = {}) {
+        viewModelScope.launch {
+            val saved = if (mosque.id < 0 && mosque.remoteId.isBlank()) {
+                val newId = LocalMosqueFetcher.saveFound(
+                    mosqueRepository.mosqueDao,
+                    com.example.data.local.MosqueEntity(
+                        id = 0, name = mosque.name, address = mosque.address,
+                        latitude = mosque.latitude, longitude = mosque.longitude, mapsUrl = mosque.mapsUrl,
+                        fajrTime = "", dhuhrTime = "", asrTime = "", maghribTime = "", ishaTime = "",
+                        jumuahTime1 = "", jumuahTime2 = "", contactPhone = "",
+                        hasWuduFacility = true, hasWomenPrayerArea = false, hasParking = false,
+                        hasWheelchairAccess = false, status = "APPROVED", managerEmail = "", managerName = "",
+                        isVisible = true, distanceKm = mosque.distanceKm
+                    )
+                )
+                mosque.copy(id = newId)
+            } else mosque
+            setDefaultMosque(saved)
+            onSaved(saved)
+        }
+    }
+
     fun fetchLocalMosques(force: Boolean = false) {
         val ctx = appContext ?: return
         val dao = mosqueRepository.mosqueDao
