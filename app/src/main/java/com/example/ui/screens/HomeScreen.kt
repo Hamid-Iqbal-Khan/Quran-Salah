@@ -54,7 +54,7 @@ fun HomeScreen(
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
-    val prayerTimes by salahViewModel.prayerTimes.collectAsState()
+    val prayerTimes by salahViewModel.displayPrayerTimes.collectAsState()
     val lastRead by quranViewModel.lastRead.collectAsState()
     val lastSeen by quranViewModel.lastSeen.collectAsState()
     val nearbyMosques by salahViewModel.nearbyMosques.collectAsState()
@@ -66,6 +66,8 @@ fun HomeScreen(
     val locationMessage by salahViewModel.locationMessage.collectAsState()
 
     var showNearbyMosquesSheet by remember { mutableStateOf(false) }
+    var showAddMosqueDialog by remember { mutableStateOf(false) }
+    var addMosquePrefill by remember { mutableStateOf<com.example.data.model.Mosque?>(null) }
     var showSelectDefaultMosqueDialog by remember { mutableStateOf(false) }
     var showLocationSelectionDialog by remember { mutableStateOf(false) }
     var selectedMosqueForDialog by remember { mutableStateOf<Mosque?>(null) }
@@ -283,7 +285,24 @@ fun HomeScreen(
             },
             onDismiss = {
                 showNearbyMosquesSheet = false
+            },
+            onAddMosque = {
+                addMosquePrefill = null
+                showAddMosqueDialog = true
+            },
+            onAddTimes = { mosque ->
+                addMosquePrefill = mosque
+                showAddMosqueDialog = true
             }
+        )
+    }
+
+    // Add a mosque / add jamaat times (any signed-in user; Admin approves)
+    if (showAddMosqueDialog) {
+        com.example.ui.components.AddMosqueDialog(
+            salahViewModel = salahViewModel,
+            prefill = addMosquePrefill,
+            onDismiss = { showAddMosqueDialog = false }
         )
     }
 

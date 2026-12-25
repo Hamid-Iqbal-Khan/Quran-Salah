@@ -10,6 +10,6 @@ In the app: **Profile → About this app → Sources & Credits**.
 | Recitation audio | Islamic Network CDN (cdn.islamic.network) |
 | Hadith books | hadith-api by Fawaz Ahmed (github.com/fawazahmed0/hadith-api), via jsDelivr / GitHub: Bukhari, Muslim, Tirmidhi, Abu Dawud, Nasa'i, Ibn Majah — Arabic, English, Urdu; sunnah.com numbering; grades by the cited scholars (Al-Albani, Zubair Ali Zai, Shuaib Al-Arnaut, …) |
 | Selected Hadiths (23) | Hand-curated; narrators, numbers and Arabic cross-checked against sunnah.com and the hadith-api Arabic/English/Urdu texts (Dec 2026) |
-| Prayer times | Calculated on device: Fajr & Isha 18°, Asr standard (single shadow) |
+| Prayer times | Calculated on device: Fajr & Isha 18°, Asr Hanafi (double shadow). A mosque's own jamaat times (added by users, approved by an Admin) take priority |
 | Qibla | Great-circle bearing to the Kaaba (21.4225° N, 39.8262° E) from the device's GPS location |
 | Nearby mosques | © OpenStreetMap contributors (ODbL), via the Overpass API; directions via Google Maps |

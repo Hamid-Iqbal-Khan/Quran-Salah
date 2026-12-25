@@ -53,7 +53,7 @@ fun SalahScreen(
 ) {
     val context = LocalContext.current
 
-    val prayerTimes by salahViewModel.prayerTimes.collectAsState()
+    val prayerTimes by salahViewModel.displayPrayerTimes.collectAsState()
     val reminderSettings by salahViewModel.reminderSettings.collectAsState()
     val isPlayingSoundPreview by salahViewModel.isPlayingSoundPreview.collectAsState()
     val userLocation by salahViewModel.userLocation.collectAsState()
@@ -78,6 +78,7 @@ fun SalahScreen(
     var showReminderSheet by remember { mutableStateOf(false) }
     var showLocationDialog by remember { mutableStateOf(false) }
     var showNearbyMosquesSheet by remember { mutableStateOf(false) }
+    var addMosquePrefill by remember { mutableStateOf<com.example.data.model.Mosque?>(null) }
 
     // Check notification permission (Android 13+)
     var hasNotificationPermission by remember {
@@ -117,9 +118,12 @@ fun SalahScreen(
 
     Scaffold(
         floatingActionButton = {
-            if (userRole == UserRole.MOSQUE_MANAGER || userRole == UserRole.ADMIN) {
+            run {
                 FloatingActionButton(
-                    onClick = { showAddMosqueDialog = true },
+                    onClick = {
+                        addMosquePrefill = null
+                        showAddMosqueDialog = true
+                    },
                     containerColor = CleanMinPrimary,
                     contentColor = Color.White,
                     shape = RoundedCornerShape(16.dp),
@@ -502,8 +506,11 @@ fun SalahScreen(
                             mosque = mosque,
                             onClick = { selectedMosqueForDetail = mosque },
                             onSetDefaultClick = { salahViewModel.setDefaultMosque(mosque) },
-                            onEditClick = if (userRole == UserRole.MOSQUE_MANAGER || userRole == UserRole.ADMIN) {
-                                { mosqueToEdit = mosque }
+                            onEditClick = if (!mosque.hasOwnTimes) {
+                                {
+                                    addMosquePrefill = mosque
+                                    showAddMosqueDialog = true
+                                }
                             } else null
                         )
                     }
@@ -522,40 +529,17 @@ fun SalahScreen(
                 selectedMosqueForDetail = null
             },
             onDismiss = { selectedMosqueForDetail = null },
-            onEditClick = if (userRole == UserRole.MOSQUE_MANAGER || userRole == UserRole.ADMIN) {
+            onEditClick = if (!m.hasOwnTimes) {
                 {
                     selectedMosqueForDetail = null
-                    mosqueToEdit = m
+                    addMosquePrefill = m
+                    showAddMosqueDialog = true
                 }
             } else null
         )
     }
 
     // Add / Edit Dialog
-    if (showAddMosqueDialog) {
-        AddEditMosqueDialog(
-            managerEmail = managerEmail,
-            onDismiss = { showAddMosqueDialog = false },
-            onSave = { newMosque ->
-                mosqueViewModel.submitNewMosque(newMosque) {
-                    showAddMosqueDialog = false
-                }
-            }
-        )
-    }
-
-    mosqueToEdit?.let { existing ->
-        AddEditMosqueDialog(
-            existingMosque = existing,
-            managerEmail = managerEmail,
-            onDismiss = { mosqueToEdit = null },
-            onSave = { updated ->
-                mosqueViewModel.updateMosqueTimings(updated) {
-                    mosqueToEdit = null
-                }
-            }
-        )
-    }
 
     // Prayer Reminder Bottom Sheet with Live Alert Status and Real Test Notification
     if (showReminderSheet) {
@@ -635,7 +619,24 @@ fun SalahScreen(
             },
             onDismiss = {
                 showNearbyMosquesSheet = false
+            },
+            onAddMosque = {
+                addMosquePrefill = null
+                showAddMosqueDialog = true
+            },
+            onAddTimes = { mosque ->
+                addMosquePrefill = mosque
+                showAddMosqueDialog = true
             }
+        )
+    }
+
+    // Add a mosque / add jamaat times (any signed-in user; Admin approves)
+    if (showAddMosqueDialog) {
+        com.example.ui.components.AddMosqueDialog(
+            salahViewModel = salahViewModel,
+            prefill = addMosquePrefill,
+            onDismiss = { showAddMosqueDialog = false }
         )
     }
 }

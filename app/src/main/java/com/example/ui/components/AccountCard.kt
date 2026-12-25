@@ -154,7 +154,6 @@ private fun SignedInAccount(
 private fun RoleBadge(role: UserRole) {
     val (label, icon, bg, fg) = when (role) {
         UserRole.NORMAL_USER -> Quad("Member", Icons.Filled.Person, CleanMinPrimaryContainer, CleanMinPrimary)
-        UserRole.MOSQUE_MANAGER -> Quad("Mosque Manager", Icons.Filled.Mosque, Color(0xFFFFF7ED), Color(0xFFB45309))
         UserRole.ADMIN -> Quad("Admin", Icons.Filled.AdminPanelSettings, Color(0xFFEFF6FF), Color(0xFF1D4ED8))
     }
     Surface(color = bg, shape = RoundedCornerShape(50)) {
@@ -346,7 +345,7 @@ private fun SignInOptions(profileViewModel: ProfileViewModel) {
 
     Spacer(modifier = Modifier.height(8.dp))
     Text(
-        text = "Mosque Manager and Admin access is given by an Admin after you sign in.",
+        text = "Anyone signed in can add mosques and prayer times; an Admin approves them.",
         fontSize = 11.sp,
         color = CleanMinTextMuted
     )
@@ -357,7 +356,7 @@ private fun SignInOptions(profileViewModel: ProfileViewModel) {
 fun AdminRoleManager(profileViewModel: ProfileViewModel) {
     val message by profileViewModel.roleAssignMessage.collectAsState()
     var contact by remember { mutableStateOf("") }
-    var role by remember { mutableStateOf(UserRole.MOSQUE_MANAGER) }
+    var role by remember { mutableStateOf(UserRole.ADMIN) }
     var showRoleMenu by remember { mutableStateOf(false) }
 
     Card(
@@ -369,7 +368,7 @@ fun AdminRoleManager(profileViewModel: ProfileViewModel) {
         Column(modifier = Modifier.padding(16.dp)) {
             Text("Manage roles", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = CleanMinPrimary)
             Text(
-                "Give a user Mosque Manager or Admin access. They must have signed in to the app once.",
+                "Make another user an Admin (or back to Member). They must have signed in to the app once.",
                 fontSize = 12.sp,
                 color = CleanMinTextSecondary
             )

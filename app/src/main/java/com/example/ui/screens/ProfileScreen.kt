@@ -86,11 +86,12 @@ fun ProfileScreen(
 
     val snackbarHostState = remember { SnackbarHostState() }
 
-    // Mosque Manager portal shows the mosques managed by this account
-    LaunchedEffect(userEmail, currentUserRole) {
-        if (currentUserRole == UserRole.MOSQUE_MANAGER && userEmail.isNotBlank()) {
-            mosqueViewModel.setManagerEmail(userEmail)
-        }
+    val pendingSubmissions by mosqueViewModel.pendingSubmissions.collectAsState()
+    val isLoadingSubmissions by mosqueViewModel.isLoadingSubmissions.collectAsState()
+
+    // Admins see the mosques waiting for review as soon as they open Profile
+    LaunchedEffect(currentUserRole) {
+        if (currentUserRole == UserRole.ADMIN) mosqueViewModel.loadPendingSubmissions()
     }
 
     LaunchedEffect(statusMessage) {
@@ -123,82 +124,6 @@ fun ProfileScreen(
                 )
             }
 
-            // 2. Mosque Manager Portal (when role is MOSQUE_MANAGER)
-            if (currentUserRole == UserRole.MOSQUE_MANAGER) {
-                item {
-                    Column(modifier = Modifier.fillMaxWidth()) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Column {
-                                Text(
-                                    text = "Mosque Management Portal",
-                                    style = MaterialTheme.typography.titleMedium,
-                                    fontWeight = FontWeight.Bold,
-                                    color = IslamicEmerald
-                                )
-                                Text(
-                                    text = "Manage your mosque's profile & daily Salah timings",
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
-                            }
-
-                            Button(
-                                onClick = { showAddMosqueDialog = true },
-                                colors = ButtonDefaults.buttonColors(containerColor = IslamicEmerald),
-                                shape = RoundedCornerShape(10.dp),
-                                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp)
-                            ) {
-                                Icon(Icons.Filled.Add, contentDescription = null, modifier = Modifier.size(16.dp))
-                                Spacer(modifier = Modifier.width(4.dp))
-                                Text("Add Mosque", fontSize = 12.sp)
-                            }
-                        }
-
-                        Spacer(modifier = Modifier.height(10.dp))
-
-                        if (myMosques.isEmpty()) {
-                            Surface(
-                                color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f),
-                                shape = RoundedCornerShape(12.dp),
-                                modifier = Modifier.fillMaxWidth()
-                            ) {
-                                Column(
-                                    modifier = Modifier.padding(20.dp),
-                                    horizontalAlignment = Alignment.CenterHorizontally
-                                ) {
-                                    Text(
-                                        text = "No mosques registered under your manager account.",
-                                        fontWeight = FontWeight.Medium,
-                                        fontSize = 13.sp
-                                    )
-                                    Spacer(modifier = Modifier.height(8.dp))
-                                    Button(
-                                        onClick = { showAddMosqueDialog = true },
-                                        colors = ButtonDefaults.buttonColors(containerColor = IslamicEmerald)
-                                    ) {
-                                        Text("Register Your Mosque")
-                                    }
-                                }
-                            }
-                        } else {
-                            myMosques.forEach { mosque ->
-                                MosqueCard(
-                                    mosque = mosque,
-                                    isManagerView = true,
-                                    onClick = { mosqueToEdit = mosque },
-                                    onEditClick = { mosqueToEdit = mosque },
-                                    modifier = Modifier.padding(bottom = 8.dp)
-                                )
-                            }
-                        }
-                    }
-                }
-            }
-
             // 3. Admin Console (when role is ADMIN)
             if (currentUserRole == UserRole.ADMIN) {
                 item {
@@ -207,58 +132,48 @@ fun ProfileScreen(
 
                         Spacer(modifier = Modifier.height(16.dp))
 
-                        Text(
-                            text = "Admin Verification & Governance",
-                            style = MaterialTheme.typography.titleMedium,
-                            fontWeight = FontWeight.Bold,
-                            color = IslamicEmerald
-                        )
-                        Text(
-                            text = "Approve, reject, or moderate community mosque listings",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Column(Modifier.weight(1f)) {
+                                Text(
+                                    text = "Mosques to review",
+                                    style = MaterialTheme.typography.titleMedium,
+                                    fontWeight = FontWeight.Bold,
+                                    color = IslamicEmerald
+                                )
+                                Text(
+                                    text = "Mosques and prayer times added by users. Approve to show them to everyone nearby.",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                            IconButton(onClick = { mosqueViewModel.loadPendingSubmissions() }) {
+                                Icon(Icons.Filled.Refresh, contentDescription = "Refresh", tint = IslamicEmerald)
+                            }
+                        }
 
                         Spacer(modifier = Modifier.height(10.dp))
 
-                        // Stats counters
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)
-                        ) {
-                            StatCard(
-                                title = "Total Mosques",
-                                value = "$totalCount",
-                                icon = Icons.Filled.Mosque,
-                                modifier = Modifier.weight(1f)
+                        when {
+                            isLoadingSubmissions -> Box(
+                                Modifier
+                                    .fillMaxWidth()
+                                    .padding(20.dp),
+                                contentAlignment = Alignment.Center
+                            ) { CircularProgressIndicator(color = IslamicEmerald) }
+                            pendingSubmissions.isEmpty() -> Text(
+                                text = "Nothing to review right now. ✅",
+                                fontSize = 13.sp,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.padding(vertical = 12.dp)
                             )
-                            StatCard(
-                                title = "Pending Approvals",
-                                value = "$pendingCount",
-                                icon = Icons.Filled.PendingActions,
-                                modifier = Modifier.weight(1f),
-                                isHighlight = pendingCount > 0
-                            )
-                        }
-
-                        Spacer(modifier = Modifier.height(14.dp))
-
-                        Text(
-                            text = "All Mosque Submissions",
-                            fontWeight = FontWeight.Bold,
-                            fontSize = 14.sp
-                        )
-                        Spacer(modifier = Modifier.height(8.dp))
-
-                        allMosquesForAdmin.forEach { mosque ->
-                            AdminMosqueItem(
-                                mosque = mosque,
-                                onApprove = { mosqueViewModel.approveMosque(mosque.id) },
-                                onReject = { mosqueToReject = mosque },
-                                onToggleVisibility = { mosqueViewModel.toggleVisibility(mosque.id, !mosque.isVisible) },
-                                onDelete = { mosqueViewModel.deleteMosque(mosque.id) }
-                            )
-                            Spacer(modifier = Modifier.height(8.dp))
+                            else -> pendingSubmissions.forEach { mosque ->
+                                MosqueSubmissionCard(
+                                    mosque = mosque,
+                                    onApprove = { mosqueViewModel.reviewSubmission(mosque, approve = true) },
+                                    onReject = { mosqueToReject = mosque }
+                                )
+                                Spacer(modifier = Modifier.height(10.dp))
+                            }
                         }
                     }
                 }
@@ -607,7 +522,11 @@ fun ProfileScreen(
             mosqueName = mosque.name,
             onDismiss = { mosqueToReject = null },
             onConfirmReject = { reason ->
-                mosqueViewModel.rejectMosque(mosque.id, reason)
+                if (mosque.remoteId.isNotBlank()) {
+                    mosqueViewModel.reviewSubmission(mosque, approve = false, reason = reason)
+                } else {
+                    mosqueViewModel.rejectMosque(mosque.id, reason)
+                }
                 mosqueToReject = null
             }
         )
@@ -791,6 +710,85 @@ private fun AdminMosqueItem(
                 ) {
                     Icon(Icons.Filled.Delete, contentDescription = "Delete", tint = MaterialTheme.colorScheme.error, modifier = Modifier.size(18.dp))
                 }
+            }
+        }
+    }
+}
+
+
+/** Admin review card for a user-submitted mosque: location, times, who sent it, approve/reject. */
+@Composable
+private fun MosqueSubmissionCard(
+    mosque: Mosque,
+    onApprove: () -> Unit,
+    onReject: () -> Unit
+) {
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val mapsLink = "https://maps.google.com/?q=${mosque.latitude},${mosque.longitude}"
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(16.dp),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+        elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
+    ) {
+        Column(Modifier.padding(14.dp)) {
+            Text(mosque.name, fontWeight = FontWeight.Bold, fontSize = 15.sp)
+            if (mosque.address.isNotBlank()) {
+                Text(mosque.address, fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            Spacer(Modifier.height(6.dp))
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Icon(Icons.Filled.Place, contentDescription = null, tint = IslamicEmerald, modifier = Modifier.size(16.dp))
+                Spacer(Modifier.width(4.dp))
+                Text(
+                    text = String.format(java.util.Locale.US, "%.5f, %.5f", mosque.latitude, mosque.longitude),
+                    fontSize = 12.sp,
+                    modifier = Modifier.weight(1f)
+                )
+                TextButton(onClick = {
+                    runCatching {
+                        context.startActivity(
+                            android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(mapsLink))
+                        )
+                    }
+                }) { Text("View on map", fontSize = 12.sp) }
+            }
+            val times = listOf(
+                "Fajr" to mosque.fajrTime, "Dhuhr" to mosque.dhuhrTime, "Asr" to mosque.asrTime,
+                "Maghrib" to mosque.maghribTime, "Isha" to mosque.ishaTime, "Jumu'ah" to mosque.jumuahTime1
+            ).filter { it.second.isNotBlank() }
+            Text(
+                text = if (times.isEmpty()) "No jamaat times entered (location only)"
+                else times.joinToString("  •  ") { "${it.first} ${it.second}" },
+                fontSize = 12.sp,
+                color = if (times.isEmpty()) MaterialTheme.colorScheme.onSurfaceVariant else IslamicEmerald,
+                fontWeight = FontWeight.SemiBold
+            )
+            val facilities = listOfNotNull(
+                "Women's area".takeIf { mosque.hasWomenPrayerArea },
+                "Parking".takeIf { mosque.hasParking },
+                "Wheelchair access".takeIf { mosque.hasWheelchairAccess }
+            )
+            if (facilities.isNotEmpty()) {
+                Text(facilities.joinToString(" • "), fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            val by = listOf(mosque.managerName, mosque.managerEmail).filter { it.isNotBlank() }.joinToString(" · ")
+            if (by.isNotBlank()) {
+                Text("Added by $by", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            Spacer(Modifier.height(8.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                OutlinedButton(
+                    onClick = onReject,
+                    modifier = Modifier.weight(1f),
+                    shape = RoundedCornerShape(10.dp)
+                ) { Text("Reject", color = Color(0xFFDC2626)) }
+                Button(
+                    onClick = onApprove,
+                    modifier = Modifier.weight(1f),
+                    shape = RoundedCornerShape(10.dp),
+                    colors = ButtonDefaults.buttonColors(containerColor = IslamicEmerald)
+                ) { Text("Approve") }
             }
         }
     }

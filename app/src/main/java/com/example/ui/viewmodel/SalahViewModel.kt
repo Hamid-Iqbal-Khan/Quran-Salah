@@ -38,8 +38,39 @@ class SalahViewModel(
     private val _prayerTimes = MutableStateFlow(calculateCurrentPrayerTimes())
     val prayerTimes: StateFlow<DailyPrayerTimes> = _prayerTimes.asStateFlow()
 
-    val publicMosques: StateFlow<List<Mosque>> = mosqueRepository.publicMosques
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+    // Approved community mosques (added by users, verified by an Admin) from the cloud
+    private val _communityMosques = MutableStateFlow<List<Mosque>>(emptyList())
+    val communityMosques: StateFlow<List<Mosque>> = _communityMosques.asStateFlow()
+
+    /** OpenStreetMap mosques cached on the phone + approved community mosques. */
+    val publicMosques: StateFlow<List<Mosque>> = combine(
+        mosqueRepository.publicMosques,
+        _communityMosques
+    ) { osm, community ->
+        // A community entry replaces an OpenStreetMap pin for the same building (within ~80 m)
+        val osmFiltered = osm.filter { o ->
+            community.none { c -> calculateDistanceBetween(o.latitude, o.longitude, c.latitude, c.longitude) < 0.08 }
+        }
+        community + osmFiltered
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+
+    // Signed-in user (set by MainActivity) — needed to submit a mosque
+    private var currentUserId: String? = null
+    private var currentUserName: String = ""
+    private var currentUserContact: String = ""
+
+    private val _isSignedIn = MutableStateFlow(false)
+    val isSignedIn: StateFlow<Boolean> = _isSignedIn.asStateFlow()
+
+    val isCloudAvailable: Boolean
+        get() = mosqueRepository.isCloudAvailable
+
+    fun setCurrentUser(userId: String?, name: String, contact: String) {
+        currentUserId = userId
+        currentUserName = name
+        currentUserContact = contact
+        _isSignedIn.value = userId != null
+    }
 
     val defaultMosqueId: StateFlow<Long?> = mosqueRepository.defaultMosqueId
 
@@ -135,12 +166,59 @@ class SalahViewModel(
             )
         }.sortedBy { it.distanceKm }
 
-        if (defId != null) {
-            mapped.find { it.id == defId }?.copy(isDefault = true) ?: mapped.firstOrNull()?.copy(isDefault = true)
+        // Use the chosen mosque while you're near it (within 5 km); after moving, use the nearest one
+        val chosen = defId?.let { id -> mapped.find { it.id == id } }
+        if (chosen != null && chosen.distanceKm <= DEFAULT_MOSQUE_RADIUS_KM) {
+            chosen.copy(isDefault = true)
         } else {
             mapped.firstOrNull()?.copy(isDefault = true)
         }
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), null)
+
+    /**
+     * Prayer times to show: the default mosque's own jamaat times when it has them
+     * (and you're within 5 km of it), otherwise the calculated Hanafi times.
+     */
+    val displayPrayerTimes: StateFlow<DailyPrayerTimes> = combine(_prayerTimes, defaultMosque) { times, mosque ->
+        if (mosque != null && mosque.distanceKm <= DEFAULT_MOSQUE_RADIUS_KM) times.withMosqueTimes(mosque) else times
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), _prayerTimes.value)
+
+    // ---- Add a mosque (any signed-in user) ----
+
+    private val _submitState = MutableStateFlow<String?>(null)
+    /** null = idle, "SENDING", "SENT" or an error message. */
+    val submitState: StateFlow<String?> = _submitState.asStateFlow()
+
+    fun submitMosque(mosque: Mosque) {
+        val uid = currentUserId
+        if (uid == null) {
+            _submitState.value = "Please sign in from the Profile tab to add a mosque."
+            return
+        }
+        if (mosque.name.isBlank()) {
+            _submitState.value = "Please enter the mosque's name."
+            return
+        }
+        viewModelScope.launch {
+            _submitState.value = "SENDING"
+            val error = mosqueRepository.submitCommunityMosque(mosque, uid, currentUserName, currentUserContact)
+            _submitState.value = error ?: "SENT"
+        }
+    }
+
+    fun clearSubmitState() {
+        _submitState.value = null
+    }
+
+    fun refreshCommunityMosques() {
+        if (!mosqueRepository.isCloudAvailable) return
+        viewModelScope.launch {
+            val loc = userLocation.value
+            _communityMosques.value = mosqueRepository.fetchApprovedCommunityMosques().filter {
+                calculateDistanceBetween(loc.latitude, loc.longitude, it.latitude, it.longitude) <= COMMUNITY_RADIUS_KM
+            }
+        }
+    }
 
     fun setDefaultMosque(mosque: Mosque) {
         mosqueRepository.setDefaultMosqueId(mosque.id)
@@ -175,6 +253,7 @@ class SalahViewModel(
                 )
                 refreshScheduledAlarms()
                 fetchLocalMosques(force = false)
+                refreshCommunityMosques()
             }
         }
 
@@ -266,7 +345,9 @@ class SalahViewModel(
             if (loc != null) {
                 _locationMessage.value = "Detected: ${loc.displayName}"
                 scheduleAllPrayerAlarms()
-                fetchLocalMosques(force = true)
+                // Re-fetches automatically when there aren't enough mosques cached near the new spot
+                fetchLocalMosques(force = false)
+                refreshCommunityMosques()
                 onResult(true)
             } else {
                 _locationMessage.value = "Unable to fetch GPS. Selected: ${userLocation.value.displayName}"
@@ -343,5 +424,12 @@ class SalahViewModel(
     override fun onCleared() {
         super.onCleared()
         reminderManager?.stopPreview()
+    }
+
+    private companion object {
+        /** The chosen default mosque is used while you're within this distance of it. */
+        const val DEFAULT_MOSQUE_RADIUS_KM = 5.0
+        /** Community mosques shown around you. */
+        const val COMMUNITY_RADIUS_KM = 30.0
     }
 }

@@ -45,6 +45,27 @@ class MosqueRepository(
             entities.map { it.toDomain() }
         }
 
+    // ---- Community mosques (shared through Firestore, approved by an Admin) ----
+
+    val isCloudAvailable: Boolean
+        get() = firestoreService?.isAvailable == true
+
+    suspend fun submitCommunityMosque(mosque: Mosque, userId: String, name: String, contact: String): String? =
+        firestoreService?.submitCommunityMosque(mosque, userId, name, contact)
+            ?: "Cloud database isn't available."
+
+    suspend fun fetchApprovedCommunityMosques(): List<Mosque> =
+        firestoreService?.fetchApprovedCommunityMosques().orEmpty()
+
+    suspend fun fetchPendingCommunityMosques(): List<Mosque> =
+        firestoreService?.fetchPendingCommunityMosques().orEmpty()
+
+    suspend fun fetchMyCommunityMosques(userId: String): List<Mosque> =
+        firestoreService?.fetchMyCommunityMosques(userId).orEmpty()
+
+    suspend fun reviewCommunityMosque(remoteId: String, approve: Boolean, reason: String = ""): Boolean =
+        firestoreService?.reviewCommunityMosque(remoteId, approve, reason) ?: false
+
     suspend fun getMosqueById(id: Long): Mosque? {
         return mosqueDao.getMosqueById(id)?.toDomain()
     }

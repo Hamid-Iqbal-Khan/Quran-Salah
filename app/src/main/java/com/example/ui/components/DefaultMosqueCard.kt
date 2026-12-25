@@ -213,6 +213,16 @@ fun DefaultMosqueCard(
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis
                                 )
+                                // Where the prayer times above come from
+                                Text(
+                                    text = if (defaultMosque.hasOwnTimes) "🕌 Mosque's own jamaat times"
+                                    else "🕒 Calculated times (Hanafi) — mosque hasn't added times yet",
+                                    color = if (defaultMosque.hasOwnTimes) CleanMinPrimary else CleanMinTextMuted,
+                                    fontSize = 10.5.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    maxLines = 2,
+                                    overflow = TextOverflow.Ellipsis
+                                )
                             }
                         }
 

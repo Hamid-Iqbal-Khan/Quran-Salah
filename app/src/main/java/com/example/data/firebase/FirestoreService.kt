@@ -5,6 +5,7 @@ import android.util.Log
 import com.example.data.local.BookmarkEntity
 import com.example.data.local.LastReadEntity
 import com.example.data.model.Mosque
+import com.example.data.model.MosqueStatus
 import com.google.firebase.FirebaseApp
 import com.google.firebase.firestore.FirebaseFirestore
 import com.google.firebase.firestore.SetOptions
@@ -14,6 +15,10 @@ import kotlinx.coroutines.flow.callbackFlow
 import kotlinx.coroutines.tasks.await
 
 class FirestoreService(private val context: Context) {
+
+    /** False when Firebase isn't configured in this build. */
+    val isAvailable: Boolean
+        get() = firestore != null
 
     private val firestore: FirebaseFirestore? by lazy {
         try {
@@ -219,7 +224,7 @@ class FirestoreService(private val context: Context) {
 
     /**
      * Admin only: gives the user with this email or phone number a role
-     * (NORMAL_USER, MOSQUE_MANAGER or ADMIN). The user must have signed in at least once.
+     * (NORMAL_USER or ADMIN). The user must have signed in at least once.
      * Returns null on success, or a message explaining what went wrong.
      */
     suspend fun assignRole(emailOrPhone: String, role: String): String? {
@@ -291,5 +296,160 @@ class FirestoreService(private val context: Context) {
             Log.e("FirestoreService", "saveMosqueToCloud error: ${e.message}", e)
             false
         }
+    }
+
+    // ------------------------------------------------------------------
+    // Community mosques (added by any signed-in user, approved by an Admin)
+    // ------------------------------------------------------------------
+
+    private fun mosqueToMap(m: Mosque): HashMap<String, Any> = hashMapOf(
+        "name" to m.name,
+        "address" to m.address,
+        "latitude" to m.latitude,
+        "longitude" to m.longitude,
+        "mapsUrl" to "https://maps.google.com/?q=${m.latitude},${m.longitude}",
+        "fajrTime" to m.fajrTime,
+        "dhuhrTime" to m.dhuhrTime,
+        "asrTime" to m.asrTime,
+        "maghribTime" to m.maghribTime,
+        "ishaTime" to m.ishaTime,
+        "jumuahTime1" to m.jumuahTime1,
+        "contactPhone" to m.contactPhone,
+        "hasWomenPrayerArea" to m.hasWomenPrayerArea,
+        "hasParking" to m.hasParking,
+        "hasWheelchairAccess" to m.hasWheelchairAccess
+    )
+
+    private fun docToMosque(doc: com.google.firebase.firestore.DocumentSnapshot): Mosque? {
+        val name = doc.getString("name") ?: return null
+        val lat = doc.getDouble("latitude") ?: return null
+        val lon = doc.getDouble("longitude") ?: return null
+        val status = when (doc.getString("status")) {
+            "APPROVED" -> MosqueStatus.APPROVED
+            "REJECTED" -> MosqueStatus.REJECTED
+            else -> MosqueStatus.PENDING
+        }
+        return Mosque(
+            // Stable negative id so community mosques never clash with locally cached ones
+            id = -((doc.id.hashCode().toLong() and 0x7fffffffL) + 1L),
+            name = name,
+            address = doc.getString("address").orEmpty(),
+            latitude = lat,
+            longitude = lon,
+            mapsUrl = doc.getString("mapsUrl").orEmpty(),
+            fajrTime = doc.getString("fajrTime").orEmpty(),
+            dhuhrTime = doc.getString("dhuhrTime").orEmpty(),
+            asrTime = doc.getString("asrTime").orEmpty(),
+            maghribTime = doc.getString("maghribTime").orEmpty(),
+            ishaTime = doc.getString("ishaTime").orEmpty(),
+            jumuahTime1 = doc.getString("jumuahTime1").orEmpty(),
+            jumuahTime2 = "",
+            contactPhone = doc.getString("contactPhone").orEmpty(),
+            hasWuduFacility = true,
+            hasWomenPrayerArea = doc.getBoolean("hasWomenPrayerArea") ?: false,
+            hasParking = doc.getBoolean("hasParking") ?: false,
+            hasWheelchairAccess = doc.getBoolean("hasWheelchairAccess") ?: false,
+            status = status,
+            managerEmail = doc.getString("submittedByContact").orEmpty(),
+            managerName = doc.getString("submittedByName").orEmpty(),
+            isVisible = true,
+            rejectionReason = doc.getString("rejectionReason").orEmpty(),
+            distanceKm = 0.0,
+            remoteId = doc.id
+        )
+    }
+
+    /** Any signed-in user: submit a mosque (with optional jamaat times) for Admin approval. */
+    suspend fun submitCommunityMosque(
+        mosque: Mosque,
+        userId: String,
+        submitterName: String,
+        submitterContact: String
+    ): String? {
+        val db = firestore ?: return "Cloud database isn't available."
+        return try {
+            val data = mosqueToMap(mosque)
+            data["status"] = "PENDING"
+            data["submittedByUid"] = userId
+            data["submittedByName"] = submitterName
+            data["submittedByContact"] = submitterContact
+            data["submittedAt"] = System.currentTimeMillis()
+            db.collection(COMMUNITY_MOSQUES).add(data).await()
+            null
+        } catch (e: Exception) {
+            Log.e("FirestoreService", "submitCommunityMosque error: ${e.message}", e)
+            "Couldn't send the mosque. Check your internet connection and try again."
+        }
+    }
+
+    /** Approved community mosques (everyone). Filtered by distance on the phone. */
+    suspend fun fetchApprovedCommunityMosques(): List<Mosque> {
+        val db = firestore ?: return emptyList()
+        return try {
+            db.collection(COMMUNITY_MOSQUES)
+                .whereEqualTo("status", "APPROVED")
+                .limit(1000)
+                .get().await()
+                .documents.mapNotNull { docToMosque(it) }
+        } catch (e: Exception) {
+            Log.e("FirestoreService", "fetchApprovedCommunityMosques error: ${e.message}", e)
+            emptyList()
+        }
+    }
+
+    /** Admin: submissions waiting for review (newest first). */
+    suspend fun fetchPendingCommunityMosques(): List<Mosque> {
+        val db = firestore ?: return emptyList()
+        return try {
+            db.collection(COMMUNITY_MOSQUES)
+                .whereEqualTo("status", "PENDING")
+                .limit(200)
+                .get().await()
+                .documents
+                .sortedByDescending { it.getLong("submittedAt") ?: 0L }
+                .mapNotNull { docToMosque(it) }
+        } catch (e: Exception) {
+            Log.e("FirestoreService", "fetchPendingCommunityMosques error: ${e.message}", e)
+            emptyList()
+        }
+    }
+
+    /** The signed-in user's own submissions, so they can see their review status. */
+    suspend fun fetchMyCommunityMosques(userId: String): List<Mosque> {
+        val db = firestore ?: return emptyList()
+        return try {
+            db.collection(COMMUNITY_MOSQUES)
+                .whereEqualTo("submittedByUid", userId)
+                .get().await()
+                .documents
+                .sortedByDescending { it.getLong("submittedAt") ?: 0L }
+                .mapNotNull { docToMosque(it) }
+        } catch (e: Exception) {
+            Log.e("FirestoreService", "fetchMyCommunityMosques error: ${e.message}", e)
+            emptyList()
+        }
+    }
+
+    /** Admin: approve or reject a submission. */
+    suspend fun reviewCommunityMosque(remoteId: String, approve: Boolean, reason: String = ""): Boolean {
+        val db = firestore ?: return false
+        return try {
+            db.collection(COMMUNITY_MOSQUES).document(remoteId).set(
+                hashMapOf(
+                    "status" to if (approve) "APPROVED" else "REJECTED",
+                    "rejectionReason" to reason,
+                    "reviewedAt" to System.currentTimeMillis()
+                ),
+                SetOptions.merge()
+            ).await()
+            true
+        } catch (e: Exception) {
+            Log.e("FirestoreService", "reviewCommunityMosque error: ${e.message}", e)
+            false
+        }
+    }
+
+    private companion object {
+        const val COMMUNITY_MOSQUES = "community_mosques"
     }
 }

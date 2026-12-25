@@ -87,6 +87,35 @@ class MosqueViewModel(private val mosqueRepository: MosqueRepository) : ViewMode
         }
     }
 
+    // ---- Admin: review community-submitted mosques (shared through the cloud) ----
+
+    private val _pendingSubmissions = MutableStateFlow<List<Mosque>>(emptyList())
+    val pendingSubmissions: StateFlow<List<Mosque>> = _pendingSubmissions.asStateFlow()
+
+    private val _isLoadingSubmissions = MutableStateFlow(false)
+    val isLoadingSubmissions: StateFlow<Boolean> = _isLoadingSubmissions.asStateFlow()
+
+    fun loadPendingSubmissions() {
+        viewModelScope.launch {
+            _isLoadingSubmissions.value = true
+            _pendingSubmissions.value = mosqueRepository.fetchPendingCommunityMosques()
+            _isLoadingSubmissions.value = false
+        }
+    }
+
+    fun reviewSubmission(mosque: Mosque, approve: Boolean, reason: String = "") {
+        if (mosque.remoteId.isBlank()) return
+        viewModelScope.launch {
+            val ok = mosqueRepository.reviewCommunityMosque(mosque.remoteId, approve, reason)
+            _statusMessage.value = when {
+                !ok -> "Couldn't update. Check your connection and that you're an Admin."
+                approve -> "${mosque.name} approved — now visible to everyone nearby."
+                else -> "${mosque.name} rejected."
+            }
+            if (ok) _pendingSubmissions.value = _pendingSubmissions.value.filterNot { it.remoteId == mosque.remoteId }
+        }
+    }
+
     fun clearStatusMessage() {
         _statusMessage.value = null
     }

@@ -40,7 +40,9 @@ fun NearbyMosquesSheet(
     onSetDefaultMosque: (Mosque) -> Unit,
     onDirectionsClick: (Mosque) -> Unit,
     onLocationClick: () -> Unit,
-    onDismiss: () -> Unit
+    onDismiss: () -> Unit,
+    onAddMosque: (() -> Unit)? = null,
+    onAddTimes: ((Mosque) -> Unit)? = null
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     var searchQuery by remember { mutableStateOf("") }
@@ -218,6 +220,23 @@ fun NearbyMosquesSheet(
 
             Spacer(modifier = Modifier.height(10.dp))
 
+            // Anyone can add a mosque that's missing (sent to Admin for approval)
+            if (onAddMosque != null) {
+                OutlinedButton(
+                    onClick = onAddMosque,
+                    shape = RoundedCornerShape(12.dp),
+                    border = androidx.compose.foundation.BorderStroke(1.dp, CleanMinPrimary.copy(alpha = 0.5f)),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("add_mosque_btn")
+                ) {
+                    Icon(Icons.Filled.AddLocationAlt, contentDescription = null, tint = CleanMinPrimary, modifier = Modifier.size(18.dp))
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Text("Add a mosque that's not listed", color = CleanMinPrimary, fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                }
+                Spacer(modifier = Modifier.height(10.dp))
+            }
+
             // List of Nearby Mosques
             if (filteredList.isEmpty()) {
                 Box(
@@ -235,9 +254,11 @@ fun NearbyMosquesSheet(
                         )
                         Spacer(modifier = Modifier.height(8.dp))
                         Text(
-                            text = "No mosques found matching criteria",
+                            text = if (nearbyMosques.isEmpty()) "No mosques found near you yet — add the one you pray at!"
+                            else "No mosques found matching criteria",
                             fontSize = 13.sp,
-                            color = CleanMinTextMuted
+                            color = CleanMinTextMuted,
+                            textAlign = androidx.compose.ui.text.style.TextAlign.Center
                         )
                     }
                 }
@@ -256,7 +277,8 @@ fun NearbyMosquesSheet(
                             mosque = mosque,
                             isDefault = isDefault,
                             onSetDefault = { onSetDefaultMosque(mosque) },
-                            onDirectionsClick = { onDirectionsClick(mosque) }
+                            onDirectionsClick = { onDirectionsClick(mosque) },
+                            onAddTimes = onAddTimes?.let { cb -> { cb(mosque) } }
                         )
                     }
                 }
@@ -281,7 +303,8 @@ fun NearbyMosqueItemCard(
     isDefault: Boolean,
     onSetDefault: () -> Unit,
     onDirectionsClick: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    onAddTimes: (() -> Unit)? = null
 ) {
     Card(
         modifier = modifier
@@ -395,8 +418,29 @@ fun NearbyMosqueItemCard(
 
             Spacer(modifier = Modifier.height(10.dp))
 
-            // Timings Row (Jama'at Iqamah Timings)
-            Surface(
+            // Timings Row (Jama'at Iqamah Timings) — only when the mosque has its own times
+            if (!mosque.hasOwnTimes) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(12.dp))
+                        .background(CleanMinSurfaceVariant.copy(alpha = 0.85f))
+                        .padding(start = 10.dp, end = 4.dp, top = 4.dp, bottom = 4.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = "No jamaat times yet — Hanafi calculated times are used",
+                        fontSize = 11.sp,
+                        color = CleanMinTextMuted,
+                        modifier = Modifier.weight(1f)
+                    )
+                    if (onAddTimes != null) {
+                        TextButton(onClick = onAddTimes) {
+                            Text("Add times", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = CleanMinPrimary)
+                        }
+                    }
+                }
+            } else Surface(
                 color = CleanMinSurfaceVariant.copy(alpha = 0.85f),
                 shape = RoundedCornerShape(12.dp),
                 border = androidx.compose.foundation.BorderStroke(1.dp, CleanMinBorder),

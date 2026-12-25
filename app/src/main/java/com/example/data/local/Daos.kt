@@ -53,6 +53,9 @@ interface MosqueDao {
     @Query("SELECT * FROM mosques WHERE managerEmail = :email ORDER BY updatedAt DESC")
     fun getMosquesByManager(email: String): Flow<List<MosqueEntity>>
 
+    @Query("DELETE FROM mosques")
+    suspend fun clearAllMosques()
+
     @Query("SELECT * FROM mosques WHERE id = :id")
     suspend fun getMosqueById(id: Long): MosqueEntity?
 

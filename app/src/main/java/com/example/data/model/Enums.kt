@@ -8,9 +8,8 @@ enum class TranslationLanguage(val displayName: String, val code: String, val na
 }
 
 enum class UserRole(val displayName: String, val description: String) {
-    NORMAL_USER("Normal User", "Browse Quran, Ayah audio, Salah times, nearby mosques"),
-    MOSQUE_MANAGER("Mosque Manager", "Manage mosque profile, update daily Salah & Jumu'ah timings"),
-    ADMIN("Administrator", "Approve/reject mosques, manage managers, view system stats")
+    NORMAL_USER("Member", "Browse Quran, Ayah audio, Salah times, nearby mosques"),
+    ADMIN("Admin", "Approve or reject mosques and prayer times added by users")
 }
 
 enum class MosqueStatus {

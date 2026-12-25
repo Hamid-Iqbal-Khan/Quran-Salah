@@ -29,7 +29,7 @@ import java.util.concurrent.TimeUnit
 /**
  * Sign-in for the app: Google account or phone number (SMS one-time code), both via Firebase Auth.
  * Reading the Quran, prayer times, Qibla and Hadith never require an account; signing in only
- * enables cloud backup/sync and staff roles (Mosque Manager / Admin), which are granted by an Admin.
+ * enables cloud backup/sync, adding mosques, and the Admin role (granted by another Admin).
  */
 class FirebaseAuthService(private val context: Context) {
 

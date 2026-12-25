@@ -270,9 +270,9 @@ fun MosqueDetailDialog(
                                 onClick = onEditClick,
                                 shape = RoundedCornerShape(12.dp)
                             ) {
-                                Icon(imageVector = Icons.Filled.Edit, contentDescription = null, modifier = Modifier.size(18.dp))
+                                Icon(imageVector = Icons.Filled.MoreTime, contentDescription = null, modifier = Modifier.size(18.dp))
                                 Spacer(modifier = Modifier.width(4.dp))
-                                Text(text = "Edit", fontSize = 13.sp)
+                                Text(text = "Add times", fontSize = 13.sp)
                             }
                         }
                     }

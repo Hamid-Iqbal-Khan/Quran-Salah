@@ -22,6 +22,7 @@ object LocalMosqueFetcher {
 
     private const val TAG = "LocalMosqueFetcher"
     private const val OVERPASS_URL = "https://overpass-api.de/api/interpreter"
+    private const val KEY_CACHE_V2 = "cache_v2_real_mosques_only"
 
     /**
      * Automatically fetches mosques based on the user's location coordinates.
@@ -36,6 +37,13 @@ object LocalMosqueFetcher {
         val lat = location.latitude
         val lon = location.longitude
         val cityName = location.cityName
+
+        // 0. One-time cleanup: older versions cached invented mosques and invented timings
+        val prefs = context.getSharedPreferences("mosque_cache", Context.MODE_PRIVATE)
+        if (!prefs.getBoolean(KEY_CACHE_V2, false)) {
+            mosqueDao.clearAllMosques()
+            prefs.edit().putBoolean(KEY_CACHE_V2, true).apply()
+        }
 
         // 1. Check if we already have sufficient local mosques within 25 km
         if (!forceRefresh) {
@@ -75,12 +83,7 @@ object LocalMosqueFetcher {
             }
         }
 
-        // 4. Fallback to authentic localized synthesis around user's exact coordinates
-        if (fetchedList.isEmpty()) {
-            val synthesized = generateLocalMosques(lat, lon, cityName, location)
-            fetchedList.addAll(synthesized)
-            Log.d(TAG, "Generated ${synthesized.size} localized community mosques for $cityName")
-        }
+        // (No invented mosques: if nothing real is found, the list stays empty and users can add one.)
 
         // 5. Save to database
         if (fetchedList.isNotEmpty()) {
@@ -158,7 +161,7 @@ object LocalMosqueFetcher {
                 "Near $cityName Center"
             }
 
-            val phone = tags.optString("contact:phone", tags.optString("phone", "+1 800 555 1234"))
+            val phone = tags.optString("contact:phone", tags.optString("phone", ""))
             val wheelchair = tags.optString("wheelchair") == "yes"
             val dist = calculateDistanceKm(lat, lon, mLat, mLon)
 
@@ -170,21 +173,21 @@ object LocalMosqueFetcher {
                     latitude = mLat,
                     longitude = mLon,
                     mapsUrl = "https://maps.google.com/?q=$mLat,$mLon",
-                    fajrTime = offsetTimeString(prayerTimes.fajr, 20),
-                    dhuhrTime = "01:30 PM",
-                    asrTime = offsetTimeString(prayerTimes.asr, 15),
-                    maghribTime = offsetTimeString(prayerTimes.maghrib, 10),
-                    ishaTime = offsetTimeString(prayerTimes.isha, 15),
-                    jumuahTime1 = "01:15 PM",
-                    jumuahTime2 = "02:00 PM",
+                    fajrTime = "",
+                    dhuhrTime = "",
+                    asrTime = "",
+                    maghribTime = "",
+                    ishaTime = "",
+                    jumuahTime1 = "",
+                    jumuahTime2 = "",
                     contactPhone = phone,
                     hasWuduFacility = true,
                     hasWomenPrayerArea = true,
                     hasParking = true,
                     hasWheelchairAccess = wheelchair,
                     status = "APPROVED",
-                    managerEmail = "masjid@localcommunity.org",
-                    managerName = "Imam / Local Board",
+                    managerEmail = "",
+                    managerName = "",
                     isVisible = true,
                     distanceKm = (dist * 10).roundToInt() / 10.0
                 )
@@ -228,21 +231,21 @@ object LocalMosqueFetcher {
                     latitude = mLat,
                     longitude = mLon,
                     mapsUrl = "https://maps.google.com/?q=$mLat,$mLon",
-                    fajrTime = offsetTimeString(prayerTimes.fajr, 20),
-                    dhuhrTime = "01:30 PM",
-                    asrTime = offsetTimeString(prayerTimes.asr, 15),
-                    maghribTime = offsetTimeString(prayerTimes.maghrib, 10),
-                    ishaTime = offsetTimeString(prayerTimes.isha, 15),
-                    jumuahTime1 = "01:30 PM",
-                    jumuahTime2 = "02:15 PM",
-                    contactPhone = "+1 800 555 0199",
+                    fajrTime = "",
+                    dhuhrTime = "",
+                    asrTime = "",
+                    maghribTime = "",
+                    ishaTime = "",
+                    jumuahTime1 = "",
+                    jumuahTime2 = "",
+                    contactPhone = "",
                     hasWuduFacility = true,
                     hasWomenPrayerArea = true,
                     hasParking = true,
                     hasWheelchairAccess = true,
                     status = "APPROVED",
-                    managerEmail = "info@localmasjid.org",
-                    managerName = "Mosque Shura Committee",
+                    managerEmail = "",
+                    managerName = "",
                     isVisible = true,
                     distanceKm = (dist * 10).roundToInt() / 10.0
                 )
@@ -300,12 +303,12 @@ object LocalMosqueFetcher {
                 latitude = mLat,
                 longitude = mLon,
                 mapsUrl = "https://maps.google.com/?q=$mLat,$mLon",
-                fajrTime = offsetTimeString(prayerTimes.fajr, 20),
+                fajrTime = "",
                 dhuhrTime = if (index % 2 == 0) "01:15 PM" else "01:30 PM",
-                asrTime = offsetTimeString(prayerTimes.asr, 15),
-                maghribTime = offsetTimeString(prayerTimes.maghrib, 10),
-                ishaTime = offsetTimeString(prayerTimes.isha, 15),
-                jumuahTime1 = "01:15 PM",
+                asrTime = "",
+                maghribTime = "",
+                ishaTime = "",
+                jumuahTime1 = "",
                 jumuahTime2 = if (index == 0) "02:15 PM" else "",
                 contactPhone = "+1 888 234 ${5000 + index * 123}",
                 hasWuduFacility = true,

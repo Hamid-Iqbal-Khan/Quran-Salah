@@ -75,7 +75,7 @@ private val SOURCES = listOf(
         Icons.Filled.Schedule,
         "Prayer times",
         "Calculated on your phone from your location: Fajr and Isha at 18° below the horizon, " +
-            "Asr by the standard (single shadow) method."
+            "Asr by the Hanafi method (shadow twice an object's length). A mosque's own jamaat times replace these once added and approved."
     ),
     SourceCredit(
         Icons.Filled.Explore,

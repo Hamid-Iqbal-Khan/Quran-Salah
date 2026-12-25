@@ -197,6 +197,33 @@ class MainActivity : ComponentActivity() {
                 val qiblaViewModel: QiblaViewModel = viewModel(factory = qiblaViewModelFactory)
 
                 val currentUserId by profileViewModel.currentUserId.collectAsState()
+                val signedInName by profileViewModel.userName.collectAsState()
+                val signedInEmail by profileViewModel.userEmail.collectAsState()
+                val signedInPhone by profileViewModel.userPhone.collectAsState()
+
+                // Let the Salah features know who is signed in (needed to add a mosque)
+                LaunchedEffect(currentUserId, signedInName, signedInEmail, signedInPhone) {
+                    salahViewModel.setCurrentUser(
+                        userId = currentUserId,
+                        name = signedInName,
+                        contact = signedInEmail.ifBlank { signedInPhone }
+                    )
+                }
+
+                // Every time the app comes to the foreground, refresh the location so prayer times
+                // and nearby mosques follow you (e.g. after travelling 5 or 50 km)
+                val lifecycleOwner = androidx.compose.ui.platform.LocalLifecycleOwner.current
+                DisposableEffect(lifecycleOwner) {
+                    val observer = androidx.lifecycle.LifecycleEventObserver { _, event ->
+                        if (event == androidx.lifecycle.Lifecycle.Event.ON_START &&
+                            salahViewModel.locationRepository?.hasLocationPermission() == true
+                        ) {
+                            salahViewModel.detectDeviceLocation()
+                        }
+                    }
+                    lifecycleOwner.lifecycle.addObserver(observer)
+                    onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+                }
 
                 // Automatic location permission check & detection for local mosques & prayer times
                 val locationPermissionLauncher = androidx.activity.compose.rememberLauncherForActivityResult(
@@ -365,7 +392,7 @@ class MainActivity : ComponentActivity() {
                                                         )
                                                         NavigationDestination.HADITH -> com.example.ui.screens.HadithLibraryScreen(
                                                             viewModel = hadithLibraryViewModel,
-                                                            prayerTimes = salahViewModel.prayerTimes.collectAsState().value,
+                                                            prayerTimes = salahViewModel.displayPrayerTimes.collectAsState().value,
                                                             selectedHadithsContent = { HadithScreen(viewModel = hadithViewModel) }
                                                         )
                                                         NavigationDestination.SALAH -> SalahScreen(

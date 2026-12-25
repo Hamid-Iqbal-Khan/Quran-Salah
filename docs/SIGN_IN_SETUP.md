@@ -39,8 +39,8 @@ The next build will have working sign-in.
 ## 4. Make yourself the first Admin
 1. Install the new build and sign in once (Google or phone).
 2. Firebase console → Firestore → `users` → your document → **Add field** `role` (string) = `ADMIN`.
-3. Re-open the app. From now on, assign roles in the app: **Profile → Admin → Manage roles**
-   (enter the person's email or phone; they must have signed in once).
+3. Re-open the app. From now on, make other Admins in the app: **Profile → Manage roles**
+   (enter the person's email or phone; they must have signed in once). Admins review user-added mosques under **Profile → Mosques to review**.
 
 ## Notes
 - **Phone sign-in (SMS):** Firebase's free Spark plan includes a small daily SMS quota; larger volumes need

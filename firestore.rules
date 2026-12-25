@@ -17,9 +17,6 @@ service cloud.firestore {
       return signedIn() && myRole() == 'ADMIN';
     }
 
-    function isMosqueStaff() {
-      return signedIn() && myRole() in ['MOSQUE_MANAGER', 'ADMIN'];
-    }
 
     // One document per user. Users manage their own profile but can never set their own role;
     // only an Admin can change "role".
@@ -39,11 +36,25 @@ service cloud.firestore {
       }
     }
 
-    // Mosque listings: everyone can read; signed-in users can submit; staff can edit/approve.
+    // Mosques added by users. Anyone signed in can submit (status PENDING);
+    // everyone can read approved ones; only Admins can approve, reject, edit or delete.
+    match /community_mosques/{mosqueId} {
+      allow read: if resource.data.status == 'APPROVED'
+                  || isAdmin()
+                  || (signedIn() && resource.data.submittedByUid == request.auth.uid);
+      allow create: if signedIn()
+                    && request.resource.data.status == 'PENDING'
+                    && request.resource.data.submittedByUid == request.auth.uid
+                    && request.resource.data.name is string
+                    && request.resource.data.latitude is number
+                    && request.resource.data.longitude is number;
+      allow update, delete: if isAdmin();
+    }
+
+    // Legacy collection from older versions: read-only for everyone, Admin-managed.
     match /mosques/{mosqueId} {
       allow read: if true;
-      allow create: if signedIn();
-      allow update, delete: if isMosqueStaff();
+      allow write: if isAdmin();
     }
   }
 }

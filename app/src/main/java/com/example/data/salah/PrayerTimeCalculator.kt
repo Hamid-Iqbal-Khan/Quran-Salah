@@ -55,8 +55,9 @@ object PrayerTimeCalculator {
         // Isha (18.0 deg below horizon)
         val ishaHours = solarNoon + Math.toDegrees(fajrHourAngleRad) / 15.0
 
-        // Asr (Standard shadow ratio)
-        val shadowRatio = 1.0 + tan(abs(latRad - declinationRad))
+        // Asr — Hanafi method: shadow length = 2 x object height + noon shadow
+        // (as followed in India, Pakistan, Bangladesh and most of South Asia)
+        val shadowRatio = 2.0 + tan(abs(latRad - declinationRad))
         val asrAltitudeRad = atan(1.0 / shadowRatio)
         val asrCos = (sin(asrAltitudeRad) - sin(latRad) * sin(declinationRad)) /
                 (cos(latRad) * cos(declinationRad))

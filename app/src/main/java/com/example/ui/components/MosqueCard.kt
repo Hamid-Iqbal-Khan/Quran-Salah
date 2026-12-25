@@ -280,8 +280,8 @@ fun MosqueCard(
                         contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp)
                     ) {
                         Icon(
-                            imageVector = Icons.Filled.Edit,
-                            contentDescription = "Edit Timings",
+                            imageVector = Icons.Filled.MoreTime,
+                            contentDescription = "Add prayer times",
                             modifier = Modifier.size(16.dp)
                         )
                         Spacer(modifier = Modifier.width(6.dp))
