@@ -93,8 +93,7 @@ fun ProductEditorDialog(
     val mrpInt = mrp.toIntOrNull() ?: 0
     val canSave = name.isNotBlank() && priceInt > 0 && uploading == 0 && !saving
 
-    Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false, dismissOnClickOutside = false)) {
-        com.hamidiqbal.quransalah.ui.components.LightSystemBarsInDialog()
+    com.hamidiqbal.quransalah.ui.components.FullScreenPage(onDismiss = onDismiss) {
         Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
             Column(
                 Modifier

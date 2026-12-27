@@ -469,7 +469,10 @@ class MainActivity : ComponentActivity() {
                                 }
                             }
                         }
-                    }
+                    
+                    // Full-screen pages (cart, checkout, product, store editor…) above everything
+                    com.hamidiqbal.quransalah.ui.components.FullScreenHostLayer()
+                }
                 }
             }
         }

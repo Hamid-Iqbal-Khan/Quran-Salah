@@ -64,11 +64,7 @@ fun MosqueSearchDialog(
         onDismiss()
     }
 
-    Dialog(
-        onDismissRequest = { close() },
-        properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)
-    ) {
-        com.hamidiqbal.quransalah.ui.components.LightSystemBarsInDialog()
+    FullScreenPage(onDismiss = { close() }) {
         Surface(
             modifier = Modifier.fillMaxSize(),
             color = MaterialTheme.colorScheme.background

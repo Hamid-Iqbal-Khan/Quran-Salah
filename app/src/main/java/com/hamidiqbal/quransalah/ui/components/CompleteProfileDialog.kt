@@ -90,11 +90,7 @@ fun CompleteProfileDialog(profileViewModel: ProfileViewModel, salahViewModel: Sa
     val phoneOk = phoneDigits in 10..15
     val canSave = name.isNotBlank() && phoneOk && city.isNotBlank() && !saving
 
-    Dialog(
-        onDismissRequest = {},
-        properties = DialogProperties(usePlatformDefaultWidth = false, dismissOnClickOutside = false, dismissOnBackPress = false, decorFitsSystemWindows = false)
-    ) {
-        com.hamidiqbal.quransalah.ui.components.LightSystemBarsInDialog()
+    FullScreenPage(onDismiss = {}, dimmed = true, dismissOnBack = false) {
       Box(
           Modifier
               .fillMaxSize()

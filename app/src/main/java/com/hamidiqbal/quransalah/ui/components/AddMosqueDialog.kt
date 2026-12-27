@@ -73,11 +73,7 @@ fun AddMosqueDialog(
 
     LaunchedEffect(Unit) { salahViewModel.clearSubmitState() }
 
-    Dialog(
-        onDismissRequest = onDismiss,
-        properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)
-    ) {
-        com.hamidiqbal.quransalah.ui.components.LightSystemBarsInDialog()
+    FullScreenPage(onDismiss = onDismiss, dimmed = true) {
       Box(
           Modifier
               .fillMaxSize()

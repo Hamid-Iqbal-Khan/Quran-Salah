@@ -153,7 +153,7 @@ object DriveBackup {
             "&orderBy=modifiedTime%20desc"
         val req = Request.Builder().url(url).header("Authorization", "Bearer $token").build()
         http.newCall(req).execute().use { r ->
-            if (!r.isSuccessful) throw IllegalStateException(driveError(r.code))
+            if (!r.isSuccessful) throw IllegalStateException(driveError(r.code, r.body?.string().orEmpty()))
             val f = JSONObject(r.body?.string().orEmpty()).optJSONArray("files")?.optJSONObject(0) ?: return@use null
             BackupInfo(f.getString("id"), f.optString("modifiedTime"), f.optString("size").toLongOrNull() ?: 0L)
         }
@@ -181,7 +181,7 @@ object DriveBackup {
                 .header("Authorization", "Bearer $token").patch(bytes.toRequestBody(json)).build()
         }
         http.newCall(req).execute().use { r ->
-            if (!r.isSuccessful) throw IllegalStateException(driveError(r.code))
+            if (!r.isSuccessful) throw IllegalStateException(driveError(r.code, r.body?.string().orEmpty()))
         }
         val now = System.currentTimeMillis()
         _lastBackupAt.value = now
@@ -195,7 +195,7 @@ object DriveBackup {
         val req = Request.Builder().url("https://www.googleapis.com/drive/v3/files/${info.fileId}?alt=media")
             .header("Authorization", "Bearer $token").build()
         val text = http.newCall(req).execute().use { r ->
-            if (!r.isSuccessful) throw IllegalStateException(driveError(r.code))
+            if (!r.isSuccessful) throw IllegalStateException(driveError(r.code, r.body?.string().orEmpty()))
             r.body?.string().orEmpty()
         }
         import(ctx, JSONObject(text))
@@ -217,11 +217,21 @@ object DriveBackup {
         }
     }
 
-    private fun driveError(code: Int) = when (code) {
-        401 -> "Google Drive permission expired. Tap \"Back up now\" to connect again."
-        403 -> "Google Drive refused the request. Make sure the Google Drive API is turned on for this app."
-        404 -> "Backup not found."
-        else -> "Google Drive error ($code). Check your internet connection and try again."
+    private fun driveError(code: Int, body: String = ""): String {
+        val err = runCatching { JSONObject(body).optJSONObject("error") }.getOrNull()
+        val msg = err?.optString("message").orEmpty()
+        val reason = err?.optJSONArray("errors")?.optJSONObject(0)?.optString("reason").orEmpty()
+        Log.w(TAG, "Drive error $code $reason: $msg")
+        return when {
+            reason == "accessNotConfigured" || msg.contains("has not been used", true) || msg.contains("is disabled", true) ->
+                "Google Drive backup isn't switched on for this app yet (Drive API is disabled in the app's Google Cloud project)."
+            code == 401 -> "Google Drive permission expired. Tap \"Back up now\" to connect again."
+            reason == "insufficientPermissions" || msg.contains("insufficient", true) ->
+                "Google Drive permission wasn't fully given. Tap \"Back up now\" and allow access."
+            code == 403 -> "Google Drive refused the request: ${msg.ifBlank { "access denied" }}"
+            code == 404 -> "Backup not found."
+            else -> "Google Drive error ($code). Check your internet connection and try again."
+        }
     }
 
     // ------------------------------------------------------------------ Local data <-> JSON

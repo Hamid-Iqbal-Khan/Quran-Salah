@@ -145,8 +145,7 @@ fun StoreEditorDialog(initial: ShopOutlet?, salahViewModel: SalahViewModel?, onD
     var confirmDelete by remember { mutableStateOf(false) }
     val detecting by (salahViewModel?.isDetectingLocation ?: remember { kotlinx.coroutines.flow.MutableStateFlow(false) }).collectAsState()
 
-    Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false, dismissOnClickOutside = false)) {
-        com.hamidiqbal.quransalah.ui.components.LightSystemBarsInDialog()
+    com.hamidiqbal.quransalah.ui.components.FullScreenPage(onDismiss = onDismiss) {
         Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
             Column(
                 Modifier

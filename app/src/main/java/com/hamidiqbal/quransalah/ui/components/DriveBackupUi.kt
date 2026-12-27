@@ -147,7 +147,7 @@ fun DriveBackupCard() {
                     modifier = Modifier.weight(1f)
                 ) {
                     if (busy) CircularProgressIndicator(Modifier.size(16.dp), color = Color.White, strokeWidth = 2.dp)
-                    else Text(if (email == null) "Connect & back up" else "Back up now", fontSize = 13.sp)
+                    else Text("Back up now", fontSize = 13.sp, maxLines = 1)
                 }
                 OutlinedButton(
                     onClick = {

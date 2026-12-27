@@ -788,8 +788,7 @@ private fun ProductDialog(
     var qty by remember(product.id) { mutableIntStateOf(1) }
     var added by remember(product.id) { mutableStateOf(false) }
 
-    Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
-        com.hamidiqbal.quransalah.ui.components.LightSystemBarsInDialog()
+    com.hamidiqbal.quransalah.ui.components.FullScreenPage(onDismiss = onDismiss) {
         Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
             Column(
                 Modifier
@@ -1008,8 +1007,7 @@ private fun CartDialog(lines: List<CartLine>, onDismiss: () -> Unit, onProduct: 
     val subtotal = lines.sumOf { it.total }
     val savings = lines.sumOf { if (it.product.isOnOffer) (it.product.mrp - it.product.price) * it.quantity else 0 }
 
-    Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
-        com.hamidiqbal.quransalah.ui.components.LightSystemBarsInDialog()
+    com.hamidiqbal.quransalah.ui.components.FullScreenPage(onDismiss = onDismiss) {
         Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
             Column(
                 Modifier
