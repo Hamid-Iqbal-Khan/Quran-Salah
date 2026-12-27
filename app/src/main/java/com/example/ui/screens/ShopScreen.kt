@@ -48,6 +48,12 @@ import com.example.data.shop.ShopCategory
 import com.example.data.shop.ShopProduct
 import com.example.data.shop.ShopStore
 import com.example.ui.components.ProductEditorDialog
+import com.example.data.shop.ShopOutlet
+import com.example.ui.components.OutletActions
+import com.example.ui.components.OutletCard
+import com.example.ui.components.StoreEditorDialog
+import com.example.ui.components.formatKm
+import com.example.ui.viewmodel.SalahViewModel
 import com.example.ui.theme.*
 import java.text.NumberFormat
 import java.util.Locale
@@ -65,12 +71,27 @@ fun formatRupees(amount: Int): String =
  * add / edit / hide / delete products with photos, video and store links.
  */
 @Composable
-fun ShopScreen(modifier: Modifier = Modifier, isAdmin: Boolean = false) {
+fun ShopScreen(modifier: Modifier = Modifier, isAdmin: Boolean = false, salahViewModel: SalahViewModel? = null) {
     val cart by ShopCart.items.collectAsState()
     val products by ShopStore.products.collectAsState()
+    val outlets by ShopStore.outlets.collectAsState()
     val cartCount = ShopCart.lines(cart).sumOf { it.quantity }
+    val location = salahViewModel?.userLocation?.collectAsState()?.value
 
-    LaunchedEffect(isAdmin) { ShopStore.refresh(includeHidden = isAdmin) }
+    LaunchedEffect(isAdmin) {
+        ShopStore.refresh(includeHidden = isAdmin)
+        ShopStore.refreshOutlets()
+    }
+
+    // Stores sorted by distance from the user (all within 50 km; Admins see every store)
+    val nearbyOutlets: List<Pair<ShopOutlet, Double?>> = outlets
+        .map { o -> o to location?.let { o.distanceKm(it.latitude, it.longitude) } }
+        .filter { (_, d) -> isAdmin || d == null || d <= 50.0 }
+        .sortedBy { it.second ?: Double.MAX_VALUE }
+
+    var openOutletId by rememberSaveable { mutableStateOf<String?>(null) }
+    var editingOutlet by remember { mutableStateOf<ShopOutlet?>(null) }
+    var addingOutlet by remember { mutableStateOf(false) }
 
     // Admin editor: null = closed; a product with blank id = new product (category preset)
     var editing by remember { mutableStateOf<ShopProduct?>(null) }
@@ -79,15 +100,33 @@ fun ShopScreen(modifier: Modifier = Modifier, isAdmin: Boolean = false) {
     var openProductId by rememberSaveable { mutableStateOf<String?>(null) }
     var showCart by rememberSaveable { mutableStateOf(false) }
 
-    if (openCategoryId != null && openProductId == null && !showCart) {
+    if (openOutletId != null && openProductId == null && !showCart) {
+        BackHandler { openOutletId = null }
+    } else if (openCategoryId != null && openProductId == null && !showCart) {
         BackHandler { openCategoryId = null }
     }
 
     Box(modifier.fillMaxSize()) {
         val catId = openCategoryId
-        if (catId == null) {
+        val outletOpen = openOutletId?.let { id -> nearbyOutlets.firstOrNull { it.first.id == id } }
+        if (outletOpen != null) {
+            OutletPage(
+                outlet = outletOpen.first,
+                distanceKm = outletOpen.second,
+                products = products.filter { outletOpen.first.id in it.outletIds },
+                isAdmin = isAdmin,
+                cartCount = cartCount,
+                onBack = { openOutletId = null },
+                onCart = { showCart = true },
+                onEdit = { editingOutlet = outletOpen.first },
+                onProduct = { openProductId = it.id }
+            )
+        } else if (catId == null) {
             ShopHome(
                 products = products,
+                nearbyOutlets = nearbyOutlets,
+                onOutlet = { openOutletId = it.id },
+                onAddOutlet = { addingOutlet = true },
                 isAdmin = isAdmin,
                 cartCount = cartCount,
                 onCart = { showCart = true },
@@ -125,6 +164,17 @@ fun ShopScreen(modifier: Modifier = Modifier, isAdmin: Boolean = false) {
         }
     }
 
+    if (addingOutlet || editingOutlet != null) {
+        StoreEditorDialog(
+            initial = editingOutlet,
+            salahViewModel = salahViewModel,
+            onDismiss = {
+                addingOutlet = false
+                editingOutlet = null
+            }
+        )
+    }
+
     editing?.let { p ->
         ProductEditorDialog(
             initial = p,
@@ -137,6 +187,7 @@ fun ShopScreen(modifier: Modifier = Modifier, isAdmin: Boolean = false) {
         products.firstOrNull { it.id == id }?.let { p ->
             ProductDialog(
                 product = p,
+                availableAt = nearbyOutlets.filter { it.first.id in p.outletIds },
                 isAdmin = isAdmin,
                 onEdit = {
                     openProductId = null
@@ -165,6 +216,9 @@ fun ShopScreen(modifier: Modifier = Modifier, isAdmin: Boolean = false) {
 @Composable
 private fun ShopHome(
     products: List<ShopProduct>,
+    nearbyOutlets: List<Pair<ShopOutlet, Double?>>,
+    onOutlet: (ShopOutlet) -> Unit,
+    onAddOutlet: () -> Unit,
     isAdmin: Boolean,
     cartCount: Int,
     onCart: () -> Unit,
@@ -229,6 +283,42 @@ private fun ShopHome(
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Text("See all offers", fontSize = 13.sp, fontWeight = FontWeight.Bold, color = Color(0xFFFEF08A))
                         Icon(Icons.Filled.ChevronRight, contentDescription = null, tint = Color(0xFFFEF08A), modifier = Modifier.size(18.dp))
+                    }
+                }
+            }
+        }
+
+        // Stores near you
+        if (nearbyOutlets.isNotEmpty() || isAdmin) {
+            item(span = { GridItemSpan(maxLineSpan) }) {
+                Column {
+                    SectionTitle(if (isAdmin) "Stores (nearest first)" else "Stores near you")
+                    Spacer(Modifier.height(8.dp))
+                    LazyRow(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                        items(nearbyOutlets, key = { it.first.id }) { (o, d) ->
+                            OutletCard(o, d, Modifier.width(170.dp), onClick = { onOutlet(o) })
+                        }
+                        if (isAdmin) {
+                            item {
+                                OutlinedCard(
+                                    onClick = onAddOutlet,
+                                    shape = RoundedCornerShape(16.dp),
+                                    modifier = Modifier
+                                        .width(150.dp)
+                                        .height(128.dp)
+                                ) {
+                                    Column(
+                                        Modifier.fillMaxSize(),
+                                        horizontalAlignment = Alignment.CenterHorizontally,
+                                        verticalArrangement = Arrangement.Center
+                                    ) {
+                                        Icon(Icons.Filled.AddBusiness, contentDescription = null, tint = CleanMinPrimary)
+                                        Spacer(Modifier.height(6.dp))
+                                        Text("Add store", fontWeight = FontWeight.Bold, color = CleanMinPrimary)
+                                    }
+                                }
+                            }
+                        }
                     }
                 }
             }
@@ -529,11 +619,80 @@ private fun PriceRow(p: ShopProduct, big: Boolean) {
     }
 }
 
+// ---------------------------------------------------------------- Store page
+
+@Composable
+private fun OutletPage(
+    outlet: ShopOutlet,
+    distanceKm: Double?,
+    products: List<ShopProduct>,
+    isAdmin: Boolean,
+    cartCount: Int,
+    onBack: () -> Unit,
+    onCart: () -> Unit,
+    onEdit: () -> Unit,
+    onProduct: (ShopProduct) -> Unit
+) {
+    LazyVerticalGrid(
+        columns = GridCells.Adaptive(minSize = 150.dp),
+        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 24.dp),
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+        modifier = Modifier.fillMaxSize()
+    ) {
+        item(span = { GridItemSpan(maxLineSpan) }) {
+            ShopTopBar(
+                title = outlet.name,
+                subtitle = distanceKm?.let { "${formatKm(it)} away" },
+                cartCount = cartCount,
+                onCart = onCart,
+                onBack = onBack
+            )
+        }
+        item(span = { GridItemSpan(maxLineSpan) }) {
+            Card(
+                shape = RoundedCornerShape(16.dp),
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
+            ) {
+                Column(Modifier.padding(14.dp)) {
+                    if (outlet.address.isNotBlank()) {
+                        Row {
+                            Icon(Icons.Filled.Place, contentDescription = null, tint = CleanMinPrimary, modifier = Modifier.size(18.dp))
+                            Spacer(Modifier.width(6.dp))
+                            Text(outlet.address, fontSize = 13.sp)
+                        }
+                    }
+                    if (outlet.hours.isNotBlank()) {
+                        Spacer(Modifier.height(4.dp))
+                        Row {
+                            Icon(Icons.Filled.Schedule, contentDescription = null, tint = CleanMinPrimary, modifier = Modifier.size(18.dp))
+                            Spacer(Modifier.width(6.dp))
+                            Text(outlet.hours, fontSize = 13.sp)
+                        }
+                    }
+                    Spacer(Modifier.height(10.dp))
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Box(Modifier.weight(1f)) { OutletActions(outlet) }
+                        if (isAdmin) {
+                            IconButton(onClick = onEdit) { Icon(Icons.Filled.Edit, contentDescription = "Edit store", tint = CleanMinPrimary) }
+                        }
+                    }
+                }
+            }
+        }
+        item(span = { GridItemSpan(maxLineSpan) }) {
+            SectionTitle(if (products.isEmpty()) "No items listed for this store yet" else "Available here")
+        }
+        items(products, key = { it.id }) { p -> ProductCard(p, onClick = { onProduct(p) }) }
+    }
+}
+
 // ---------------------------------------------------------------- Product detail
 
 @Composable
 private fun ProductDialog(
     product: ShopProduct,
+    availableAt: List<Pair<ShopOutlet, Double?>>,
     isAdmin: Boolean,
     onEdit: () -> Unit,
     onDismiss: () -> Unit,
@@ -641,6 +800,32 @@ private fun ProductDialog(
                                         Icon(Icons.Filled.Storefront, contentDescription = null, tint = CleanMinPrimary, modifier = Modifier.size(18.dp))
                                         Spacer(Modifier.width(6.dp))
                                         Text("View in store")
+                                    }
+                                }
+                            }
+                        }
+
+                        if (availableAt.isNotEmpty()) {
+                            Spacer(Modifier.height(18.dp))
+                            Text("Available nearby", fontWeight = FontWeight.Bold, fontSize = 14.sp)
+                            availableAt.forEach { (o, d) ->
+                                Surface(
+                                    color = CleanMinSurfaceVariant,
+                                    shape = RoundedCornerShape(12.dp),
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(top = 8.dp)
+                                ) {
+                                    Column(Modifier.padding(12.dp)) {
+                                        Row(verticalAlignment = Alignment.CenterVertically) {
+                                            Icon(Icons.Filled.Storefront, contentDescription = null, tint = CleanMinPrimary, modifier = Modifier.size(18.dp))
+                                            Spacer(Modifier.width(6.dp))
+                                            Text(o.name, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
+                                            if (d != null) Text(formatKm(d), fontSize = 12.sp, color = CleanMinPrimary, fontWeight = FontWeight.Bold)
+                                        }
+                                        if (o.address.isNotBlank()) Text(o.address, fontSize = 12.sp, color = CleanMinTextSecondary)
+                                        Spacer(Modifier.height(6.dp))
+                                        OutletActions(o)
                                     }
                                 }
                             }

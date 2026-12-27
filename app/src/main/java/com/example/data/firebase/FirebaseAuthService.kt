@@ -1,6 +1,5 @@
 package com.example.data.firebase
 
-import android.app.Activity
 import android.content.Context
 import android.util.Log
 import androidx.credentials.ClearCredentialStateRequest
@@ -13,21 +12,16 @@ import androidx.credentials.exceptions.NoCredentialException
 import com.google.android.libraries.identity.googleid.GetGoogleIdOption
 import com.google.android.libraries.identity.googleid.GoogleIdTokenCredential
 import com.google.firebase.FirebaseApp
-import com.google.firebase.FirebaseException
 import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.auth.FirebaseAuthInvalidCredentialsException
 import com.google.firebase.auth.GoogleAuthProvider
-import com.google.firebase.auth.PhoneAuthCredential
-import com.google.firebase.auth.PhoneAuthOptions
-import com.google.firebase.auth.PhoneAuthProvider
 import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.callbackFlow
 import kotlinx.coroutines.tasks.await
-import java.util.concurrent.TimeUnit
 
 /**
- * Sign-in for the app: Google account or phone number (SMS one-time code), both via Firebase Auth.
+ * Sign-in for the app via Firebase Auth: Google account (main) or email and password. Both are free.
  * Reading the Quran, prayer times, Qibla and Hadith never require an account; signing in only
  * enables cloud backup/sync, adding mosques, and the Admin role (granted by another Admin).
  */
@@ -141,71 +135,65 @@ class FirebaseAuthService(private val context: Context) {
     }
 
     // ------------------------------------------------------------------
-    // Phone number (SMS one-time code)
+    // Email and password
     // ------------------------------------------------------------------
 
-    /**
-     * Sends an SMS code to [phoneNumber] (E.164, e.g. +919876543210).
-     * On some phones Android verifies the SMS automatically, in which case [onAutoVerified] is called.
-     */
-    fun sendPhoneCode(
-        activity: Activity,
-        phoneNumber: String,
-        resendToken: PhoneAuthProvider.ForceResendingToken? = null,
-        onCodeSent: (verificationId: String, token: PhoneAuthProvider.ForceResendingToken) -> Unit,
-        onAutoVerified: (Result<FirebaseUser>) -> Unit,
-        onError: (String) -> Unit
-    ) {
-        val fbAuth = auth ?: return onError(NOT_CONFIGURED)
-        val callbacks = object : PhoneAuthProvider.OnVerificationStateChangedCallbacks() {
-            override fun onVerificationCompleted(credential: PhoneAuthCredential) {
-                fbAuth.signInWithCredential(credential)
-                    .addOnSuccessListener { res ->
-                        val user = res.user
-                        if (user != null) onAutoVerified(Result.success(user.toAppUser()))
-                        else onAutoVerified(Result.failure(IllegalStateException("Sign-in failed. Please try again.")))
-                    }
-                    .addOnFailureListener { onAutoVerified(Result.failure(IllegalStateException("Sign-in failed. Please try again."))) }
-            }
-
-            override fun onVerificationFailed(e: FirebaseException) {
-                Log.e(TAG, "Phone verification failed: ${e.message}", e)
-                onError(
-                    when (e) {
-                        is FirebaseAuthInvalidCredentialsException -> "That phone number doesn't look right. Include the country code, e.g. +91."
-                        is com.google.firebase.FirebaseTooManyRequestsException -> "Too many attempts. Please try again later."
-                        else -> "Couldn't send the code. Check the number and your internet connection."
-                    }
-                )
-            }
-
-            override fun onCodeSent(verificationId: String, token: PhoneAuthProvider.ForceResendingToken) {
-                onCodeSent(verificationId, token)
-            }
-        }
-        val builder = PhoneAuthOptions.newBuilder(fbAuth)
-            .setPhoneNumber(phoneNumber)
-            .setTimeout(60L, TimeUnit.SECONDS)
-            .setActivity(activity)
-            .setCallbacks(callbacks)
-        if (resendToken != null) builder.setForceResendingToken(resendToken)
-        PhoneAuthProvider.verifyPhoneNumber(builder.build())
-    }
-
-    /** Confirms the 6-digit SMS [code] for a previously sent [verificationId]. */
-    suspend fun verifyPhoneCode(verificationId: String, code: String): Result<FirebaseUser> {
+    suspend fun signInWithEmail(email: String, password: String): Result<FirebaseUser> {
         val fbAuth = auth ?: return Result.failure(IllegalStateException(NOT_CONFIGURED))
         return try {
-            val credential = PhoneAuthProvider.getCredential(verificationId, code)
-            val user = fbAuth.signInWithCredential(credential).await().user
+            val user = fbAuth.signInWithEmailAndPassword(email.trim(), password).await().user
                 ?: return Result.failure(IllegalStateException("Sign-in failed. Please try again."))
             Result.success(user.toAppUser())
-        } catch (e: FirebaseAuthInvalidCredentialsException) {
-            Result.failure(IllegalStateException("Incorrect code. Please check the SMS and try again."))
         } catch (e: Exception) {
-            Log.e(TAG, "Phone code verification failed: ${e.message}", e)
-            Result.failure(IllegalStateException("Couldn't verify the code. Please try again."))
+            Log.w(TAG, "Email sign-in failed: ${e.message}")
+            Result.failure(IllegalStateException(friendlyEmailError(e)))
         }
+    }
+
+    suspend fun createAccountWithEmail(name: String, email: String, password: String): Result<FirebaseUser> {
+        val fbAuth = auth ?: return Result.failure(IllegalStateException(NOT_CONFIGURED))
+        return try {
+            val user = fbAuth.createUserWithEmailAndPassword(email.trim(), password).await().user
+                ?: return Result.failure(IllegalStateException("Couldn't create the account. Please try again."))
+            if (name.isNotBlank()) {
+                runCatching {
+                    user.updateProfile(
+                        com.google.firebase.auth.UserProfileChangeRequest.Builder().setDisplayName(name.trim()).build()
+                    ).await()
+                }
+            }
+            // A confirmation email (free) so we know the address is real
+            runCatching { user.sendEmailVerification().await() }
+            Result.success(user.toAppUser().copy(displayName = name.trim().ifBlank { user.displayName }))
+        } catch (e: Exception) {
+            Log.w(TAG, "Create account failed: ${e.message}")
+            Result.failure(IllegalStateException(friendlyEmailError(e)))
+        }
+    }
+
+    /** Emails a password-reset link. Returns null when sent, otherwise a message. */
+    suspend fun sendPasswordReset(email: String): String? {
+        val fbAuth = auth ?: return NOT_CONFIGURED
+        return try {
+            fbAuth.sendPasswordResetEmail(email.trim()).await()
+            null
+        } catch (e: Exception) {
+            friendlyEmailError(e)
+        }
+    }
+
+    private fun friendlyEmailError(e: Exception): String = when (e) {
+        is com.google.firebase.auth.FirebaseAuthWeakPasswordException -> "Use a password of at least 6 characters."
+        is com.google.firebase.auth.FirebaseAuthUserCollisionException ->
+            "An account with this email already exists. Sign in instead (or use \"Continue with Google\" if you signed up with Google)."
+        is com.google.firebase.auth.FirebaseAuthInvalidUserException -> "No account found with this email. Create one first."
+        is FirebaseAuthInvalidCredentialsException ->
+            if (e.message?.contains("email", ignoreCase = true) == true && e.message?.contains("format", ignoreCase = true) == true)
+                "That email address doesn't look right."
+            else "Wrong email or password."
+        is com.google.firebase.FirebaseTooManyRequestsException -> "Too many attempts. Please wait a few minutes and try again."
+        is com.google.firebase.FirebaseNetworkException -> "No internet connection."
+        else -> "Something went wrong. Please try again."
     }
 
     suspend fun signOut() {

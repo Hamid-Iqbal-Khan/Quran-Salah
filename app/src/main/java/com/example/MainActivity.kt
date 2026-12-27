@@ -292,6 +292,15 @@ class MainActivity : ComponentActivity() {
 
                 val showNavigation = currentTarget == null && !isShowingQiblaScreen
 
+                // Asked once after the first sign-in (name, mobile number, city)
+                val needsProfile by profileViewModel.needsProfile.collectAsState()
+                if (needsProfile) {
+                    com.example.ui.components.CompleteProfileDialog(
+                        profileViewModel = profileViewModel,
+                        salahViewModel = salahViewModel
+                    )
+                }
+
                 BoxWithConstraints(
                     modifier = Modifier
                         .fillMaxSize()
@@ -413,7 +422,8 @@ class MainActivity : ComponentActivity() {
                                                             onNavigateToQibla = { isShowingQiblaScreen = true }
                                                         )
                                                         NavigationDestination.SHOP -> com.example.ui.screens.ShopScreen(
-                                                            isAdmin = profileViewModel.currentUserRole.collectAsState().value == com.example.data.model.UserRole.ADMIN
+                                                            isAdmin = profileViewModel.currentUserRole.collectAsState().value == com.example.data.model.UserRole.ADMIN,
+                                                            salahViewModel = salahViewModel
                                                         )
                                                         NavigationDestination.PROFILE -> ProfileScreen(
                                                             onBack = { currentDestination = NavigationDestination.HOME },

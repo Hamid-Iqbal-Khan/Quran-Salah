@@ -150,6 +150,10 @@ fun ProfileScreen(
 
                         Spacer(modifier = Modifier.height(16.dp))
 
+                        com.example.ui.components.CustomersCard(profileViewModel = profileViewModel)
+
+                        Spacer(modifier = Modifier.height(16.dp))
+
                         AdminRoleManager(profileViewModel = profileViewModel)
 
                         Spacer(modifier = Modifier.height(16.dp))
@@ -840,6 +844,7 @@ private fun AdminToolsCard(pendingMosques: Int, onOpenShop: () -> Unit) {
                 if (pendingMosques > 0) "$pendingMosques waiting — see the list below" else "Nothing waiting right now",
                 null
             )
+            AdminToolRow(Icons.Filled.Groups, "Customers", "Everyone who signed up, with phone and city — below", null)
             AdminToolRow(Icons.Filled.ManageAccounts, "Manage roles", "Make another user an Admin — below", null)
         }
     }

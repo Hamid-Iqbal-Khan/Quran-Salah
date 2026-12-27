@@ -24,12 +24,11 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.example.data.firebase.PhoneAuthStep
 import com.example.data.model.UserRole
 import com.example.ui.theme.*
 import com.example.ui.viewmodel.ProfileViewModel
 
-/** Account section of the Profile tab: sign-in (Google / phone OTP) or the signed-in account. */
+/** Account section of the Profile tab: sign-in (Google, or email) or the signed-in account. */
 @Composable
 fun AccountCard(profileViewModel: ProfileViewModel) {
     val isSignedIn by profileViewModel.isFirebaseAuthenticated.collectAsState()
@@ -37,6 +36,7 @@ fun AccountCard(profileViewModel: ProfileViewModel) {
     val email by profileViewModel.userEmail.collectAsState()
     val phone by profileViewModel.userPhone.collectAsState()
     val role by profileViewModel.currentUserRole.collectAsState()
+    val city by profileViewModel.userCity.collectAsState()
 
     Card(
         modifier = Modifier
@@ -50,8 +50,9 @@ fun AccountCard(profileViewModel: ProfileViewModel) {
             if (isSignedIn) {
                 SignedInAccount(
                     name = name,
-                    contact = email.ifBlank { phone },
+                    contact = listOf(email, phone, city).filter { it.isNotBlank() }.joinToString(" • "),
                     role = role,
+                    onEditProfile = { profileViewModel.editProfile() },
                     onSignOut = { profileViewModel.signOut() }
                 )
             } else {
@@ -66,6 +67,7 @@ private fun SignedInAccount(
     name: String,
     contact: String,
     role: UserRole,
+    onEditProfile: () -> Unit,
     onSignOut: () -> Unit
 ) {
     var confirmSignOut by remember { mutableStateOf(false) }
@@ -104,8 +106,13 @@ private fun SignedInAccount(
                     overflow = TextOverflow.Ellipsis
                 )
             }
-            Spacer(modifier = Modifier.height(6.dp))
-            if (role == UserRole.ADMIN) RoleBadge(role)
+            if (role == UserRole.ADMIN) {
+                Spacer(modifier = Modifier.height(6.dp))
+                RoleBadge(role)
+            }
+        }
+        IconButton(onClick = onEditProfile) {
+            Icon(Icons.Filled.Edit, contentDescription = "Edit profile", tint = CleanMinPrimary)
         }
     }
 
@@ -176,11 +183,14 @@ private fun SignInOptions(profileViewModel: ProfileViewModel) {
     val activity = remember(context) { context.findActivity() }
     val isSigningIn by profileViewModel.isSigningIn.collectAsState()
     val error by profileViewModel.authErrorMessage.collectAsState()
-    val phoneStep by profileViewModel.phoneAuthStep.collectAsState()
+    val info by profileViewModel.authInfoMessage.collectAsState()
 
-    var usePhone by remember { mutableStateOf(false) }
-    var phoneInput by remember { mutableStateOf("+91 ") }
-    var codeInput by remember { mutableStateOf("") }
+    var showEmail by remember { mutableStateOf(false) }
+    var createMode by remember { mutableStateOf(false) }
+    var nameInput by remember { mutableStateOf("") }
+    var emailInput by remember { mutableStateOf("") }
+    var passwordInput by remember { mutableStateOf("") }
+    var showPassword by remember { mutableStateOf(false) }
 
     Row(verticalAlignment = Alignment.CenterVertically) {
         Box(
@@ -196,7 +206,7 @@ private fun SignInOptions(profileViewModel: ProfileViewModel) {
         Column(modifier = Modifier.weight(1f)) {
             Text("Sign in", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
             Text(
-                text = "Back up your Last Seen, favourites and prayer tracker. Everything else works without an account.",
+                text = "Back up your Last Seen, favourites and prayer tracker, and see mosques & shops near you.",
                 fontSize = 12.sp,
                 color = CleanMinTextSecondary
             )
@@ -214,34 +224,46 @@ private fun SignInOptions(profileViewModel: ProfileViewModel) {
         return
     }
 
-    if (!usePhone) {
-        // Continue with Google
-        Button(
-            onClick = { profileViewModel.signInWithGoogle(activity ?: context) },
-            enabled = !isSigningIn,
-            colors = ButtonDefaults.buttonColors(containerColor = CleanMinPrimary),
-            shape = RoundedCornerShape(12.dp),
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(48.dp)
-                .testTag("google_sign_in_btn")
-        ) {
-            if (isSigningIn) {
-                CircularProgressIndicator(modifier = Modifier.size(18.dp), color = Color.White, strokeWidth = 2.dp)
-            } else {
-                Text("G", fontWeight = FontWeight.Black, fontSize = 16.sp)
-                Spacer(modifier = Modifier.width(10.dp))
-                Text("Continue with Google", fontWeight = FontWeight.Bold, fontSize = 14.sp)
-            }
+    // 1. Continue with Google (main option)
+    Button(
+        onClick = { profileViewModel.signInWithGoogle(activity ?: context) },
+        enabled = !isSigningIn,
+        colors = ButtonDefaults.buttonColors(containerColor = CleanMinPrimary),
+        shape = RoundedCornerShape(12.dp),
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(50.dp)
+            .testTag("google_sign_in_btn")
+    ) {
+        if (isSigningIn && !showEmail) {
+            CircularProgressIndicator(modifier = Modifier.size(18.dp), color = Color.White, strokeWidth = 2.dp)
+        } else {
+            Box(
+                Modifier
+                    .size(24.dp)
+                    .clip(CircleShape)
+                    .background(Color.White),
+                contentAlignment = Alignment.Center
+            ) { Text("G", fontWeight = FontWeight.Black, fontSize = 14.sp, color = Color(0xFF4285F4)) }
+            Spacer(modifier = Modifier.width(10.dp))
+            Text("Continue with Google", fontWeight = FontWeight.Bold, fontSize = 15.sp)
         }
+    }
 
-        Spacer(modifier = Modifier.height(10.dp))
+    Spacer(modifier = Modifier.height(12.dp))
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        HorizontalDivider(Modifier.weight(1f), color = CleanMinBorder)
+        Text("  or  ", fontSize = 12.sp, color = CleanMinTextMuted)
+        HorizontalDivider(Modifier.weight(1f), color = CleanMinBorder)
+    }
+    Spacer(modifier = Modifier.height(12.dp))
 
-        // Continue with phone number
+    // 2. Email (second option)
+    if (!showEmail) {
         OutlinedButton(
             onClick = {
                 profileViewModel.clearAuthError()
-                usePhone = true
+                showEmail = true
             },
             enabled = !isSigningIn,
             shape = RoundedCornerShape(12.dp),
@@ -249,93 +271,129 @@ private fun SignInOptions(profileViewModel: ProfileViewModel) {
             modifier = Modifier
                 .fillMaxWidth()
                 .height(48.dp)
-                .testTag("phone_sign_in_btn")
+                .testTag("email_sign_in_btn")
         ) {
-            Icon(Icons.Filled.PhoneAndroid, contentDescription = null, tint = CleanMinPrimary, modifier = Modifier.size(18.dp))
+            Icon(Icons.Filled.Email, contentDescription = null, tint = CleanMinPrimary, modifier = Modifier.size(18.dp))
             Spacer(modifier = Modifier.width(10.dp))
-            Text("Continue with phone number", color = CleanMinPrimary, fontWeight = FontWeight.Bold, fontSize = 14.sp)
+            Text("Continue with email", color = CleanMinPrimary, fontWeight = FontWeight.Bold, fontSize = 14.sp)
         }
     } else {
-        when (val step = phoneStep) {
-            is PhoneAuthStep.CodeSent, PhoneAuthStep.Verifying -> {
-                val sentTo = (step as? PhoneAuthStep.CodeSent)?.phoneNumber ?: phoneInput
-                Text("Enter the 6-digit code sent to $sentTo", fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
-                Spacer(modifier = Modifier.height(8.dp))
-                OutlinedTextField(
-                    value = codeInput,
-                    onValueChange = { v -> codeInput = v.filter { it.isDigit() }.take(6) },
-                    label = { Text("Verification code") },
-                    singleLine = true,
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword),
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .testTag("otp_input")
-                )
-                Spacer(modifier = Modifier.height(10.dp))
-                Button(
-                    onClick = { profileViewModel.verifyPhoneCode(codeInput) },
-                    enabled = step !is PhoneAuthStep.Verifying && codeInput.length == 6,
-                    colors = ButtonDefaults.buttonColors(containerColor = CleanMinPrimary),
-                    shape = RoundedCornerShape(12.dp),
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(48.dp)
+        // Sign in / Create account switch
+        Row(
+            Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(12.dp))
+                .background(CleanMinSurfaceVariant)
+                .padding(4.dp)
+        ) {
+            listOf(false to "Sign in", true to "Create account").forEach { (mode, label) ->
+                val selected = createMode == mode
+                Surface(
+                    onClick = {
+                        createMode = mode
+                        profileViewModel.clearAuthError()
+                        profileViewModel.clearAuthInfo()
+                    },
+                    color = if (selected) MaterialTheme.colorScheme.surface else Color.Transparent,
+                    shape = RoundedCornerShape(10.dp),
+                    shadowElevation = if (selected) 1.dp else 0.dp,
+                    modifier = Modifier.weight(1f)
                 ) {
-                    if (step is PhoneAuthStep.Verifying) {
-                        CircularProgressIndicator(modifier = Modifier.size(18.dp), color = Color.White, strokeWidth = 2.dp)
-                    } else {
-                        Text("Verify & sign in", fontWeight = FontWeight.Bold)
-                    }
+                    Text(
+                        label,
+                        fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                        color = if (selected) CleanMinPrimary else CleanMinTextSecondary,
+                        fontSize = 13.sp,
+                        textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                        modifier = Modifier.padding(vertical = 8.dp)
+                    )
                 }
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween
-                ) {
-                    TextButton(onClick = {
-                        codeInput = ""
-                        profileViewModel.cancelPhoneSignIn()
-                    }) { Text("Change number", fontSize = 12.sp) }
-                    TextButton(
-                        onClick = { activity?.let { profileViewModel.sendPhoneCode(it, sentTo, resend = true) } },
-                        enabled = step !is PhoneAuthStep.Verifying
-                    ) { Text("Resend code", fontSize = 12.sp) }
-                }
-            }
-            else -> {
-                OutlinedTextField(
-                    value = phoneInput,
-                    onValueChange = { v -> phoneInput = v.filter { it.isDigit() || it == '+' || it == ' ' }.take(18) },
-                    label = { Text("Mobile number (with country code)") },
-                    placeholder = { Text("+91 98765 43210") },
-                    singleLine = true,
-                    leadingIcon = { Icon(Icons.Filled.PhoneAndroid, contentDescription = null) },
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone),
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .testTag("phone_input")
-                )
-                Spacer(modifier = Modifier.height(10.dp))
-                Button(
-                    onClick = { activity?.let { profileViewModel.sendPhoneCode(it, phoneInput) } },
-                    enabled = step !is PhoneAuthStep.SendingCode && activity != null,
-                    colors = ButtonDefaults.buttonColors(containerColor = CleanMinPrimary),
-                    shape = RoundedCornerShape(12.dp),
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(48.dp)
-                ) {
-                    if (step is PhoneAuthStep.SendingCode) {
-                        CircularProgressIndicator(modifier = Modifier.size(18.dp), color = Color.White, strokeWidth = 2.dp)
-                    } else {
-                        Text("Send code by SMS", fontWeight = FontWeight.Bold)
-                    }
-                }
-                TextButton(onClick = {
-                    profileViewModel.cancelPhoneSignIn()
-                    usePhone = false
-                }) { Text("Back", fontSize = 12.sp) }
             }
         }
+        Spacer(modifier = Modifier.height(10.dp))
+        if (createMode) {
+            OutlinedTextField(
+                value = nameInput,
+                onValueChange = { nameInput = it.take(60) },
+                label = { Text("Your name") },
+                singleLine = true,
+                leadingIcon = { Icon(Icons.Filled.Person, contentDescription = null) },
+                shape = RoundedCornerShape(12.dp),
+                modifier = Modifier.fillMaxWidth()
+            )
+            Spacer(modifier = Modifier.height(8.dp))
+        }
+        OutlinedTextField(
+            value = emailInput,
+            onValueChange = { emailInput = it.trim().take(100) },
+            label = { Text("Email") },
+            singleLine = true,
+            leadingIcon = { Icon(Icons.Filled.Email, contentDescription = null) },
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email),
+            shape = RoundedCornerShape(12.dp),
+            modifier = Modifier
+                .fillMaxWidth()
+                .testTag("email_input")
+        )
+        Spacer(modifier = Modifier.height(8.dp))
+        OutlinedTextField(
+            value = passwordInput,
+            onValueChange = { passwordInput = it.take(64) },
+            label = { Text(if (createMode) "Choose a password (6+ characters)" else "Password") },
+            singleLine = true,
+            leadingIcon = { Icon(Icons.Filled.Lock, contentDescription = null) },
+            trailingIcon = {
+                IconButton(onClick = { showPassword = !showPassword }) {
+                    Icon(
+                        if (showPassword) Icons.Filled.VisibilityOff else Icons.Filled.Visibility,
+                        contentDescription = if (showPassword) "Hide password" else "Show password"
+                    )
+                }
+            },
+            visualTransformation = if (showPassword) androidx.compose.ui.text.input.VisualTransformation.None
+            else androidx.compose.ui.text.input.PasswordVisualTransformation(),
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
+            shape = RoundedCornerShape(12.dp),
+            modifier = Modifier
+                .fillMaxWidth()
+                .testTag("password_input")
+        )
+        Spacer(modifier = Modifier.height(10.dp))
+        Button(
+            onClick = {
+                if (createMode) profileViewModel.createAccountWithEmail(nameInput, emailInput, passwordInput)
+                else profileViewModel.signInWithEmail(emailInput, passwordInput)
+            },
+            enabled = !isSigningIn,
+            colors = ButtonDefaults.buttonColors(containerColor = CleanMinPrimary),
+            shape = RoundedCornerShape(12.dp),
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(48.dp)
+        ) {
+            if (isSigningIn) {
+                CircularProgressIndicator(modifier = Modifier.size(18.dp), color = Color.White, strokeWidth = 2.dp)
+            } else {
+                Text(if (createMode) "Create account" else "Sign in", fontWeight = FontWeight.Bold)
+            }
+        }
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+            TextButton(onClick = {
+                showEmail = false
+                profileViewModel.clearAuthError()
+                profileViewModel.clearAuthInfo()
+            }) { Text("Back", fontSize = 12.sp) }
+            if (!createMode) {
+                TextButton(onClick = { profileViewModel.sendPasswordReset(emailInput) }) {
+                    Text("Forgot password?", fontSize = 12.sp)
+                }
+            }
+        }
+    }
+
+    if (info != null) {
+        Spacer(modifier = Modifier.height(8.dp))
+        Text(text = info ?: "", fontSize = 12.sp, color = Color(0xFF166534))
     }
 
     if (error != null) {

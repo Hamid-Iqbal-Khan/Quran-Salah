@@ -66,6 +66,8 @@ fun ProductEditorDialog(
     var storeUrl by remember { mutableStateOf(initial.storeUrl) }
     var inStock by remember { mutableStateOf(initial.inStock) }
     var hidden by remember { mutableStateOf(initial.hidden) }
+    val outlets by ShopStore.outlets.collectAsState()
+    val outletIds = remember { mutableStateListOf<String>().apply { addAll(initial.outletIds) } }
 
     var uploading by remember { mutableIntStateOf(0) }
     var saving by remember { mutableStateOf(false) }
@@ -232,6 +234,22 @@ fun ProductEditorDialog(
                     Field(videoUrl, { videoUrl = it.trim() }, "Video link (YouTube, Instagram, Drive…)", leading = Icons.Filled.PlayCircle)
                     Field(storeUrl, { storeUrl = it.trim() }, "Store link (where to buy)", leading = Icons.Filled.Storefront)
 
+                    // ---- Where it's available
+                    Label("Available at stores", if (outlets.isEmpty()) "Add your stores from the Shop page (\"Add store\"), then pick them here." else "Shoppers near these stores will see them on the product page.")
+                    if (outlets.isNotEmpty()) {
+                        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            outlets.forEach { o ->
+                                val on = o.id in outletIds
+                                FilterChip(
+                                    selected = on,
+                                    onClick = { if (on) outletIds.remove(o.id) else outletIds.add(o.id) },
+                                    label = { Text(o.name) },
+                                    leadingIcon = if (on) ({ Icon(Icons.Filled.Check, contentDescription = null, modifier = Modifier.size(16.dp)) }) else null
+                                )
+                            }
+                        }
+                    }
+
                     // ---- Stock & visibility
                     SwitchRow("In stock", "Turn off when sold out", inStock) { inStock = it }
                     SwitchRow("Hide from shoppers", "Only you can see it while hidden", hidden) { hidden = it }
@@ -260,7 +278,8 @@ fun ProductEditorDialog(
                                         videoUrl = videoUrl,
                                         storeUrl = storeUrl,
                                         inStock = inStock,
-                                        hidden = hidden
+                                        hidden = hidden,
+                                        outletIds = outletIds.toList()
                                     )
                                 )
                                 saving = false

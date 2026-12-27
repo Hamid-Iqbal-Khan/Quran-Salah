@@ -40,11 +40,35 @@ data class ShopProduct(
     /** Hidden from shoppers (Admins still see it). */
     val hidden: Boolean = false,
     /** True for products added by an Admin (stored in the cloud), false for built-in samples. */
-    val fromCloud: Boolean = false
+    val fromCloud: Boolean = false,
+    /** Ids of the physical stores ([ShopOutlet]) where this item is available. */
+    val outletIds: List<String> = emptyList()
 ) {
     val images: List<String> get() = (listOf(imageUrl) + extraImages).filter { it.isNotBlank() }
     val isOnOffer: Boolean get() = mrp > price
     val discountPercent: Int get() = if (isOnOffer) ((mrp - price) * 100 / mrp) else 0
+}
+
+/** A physical store (shop) with a location, added by an Admin; shown to shoppers by distance. */
+data class ShopOutlet(
+    val id: String = "",
+    val name: String,
+    val address: String = "",
+    val latitude: Double,
+    val longitude: Double,
+    val phone: String = "",
+    val hours: String = ""
+) {
+    val mapsUrl: String get() = "https://www.google.com/maps/search/?api=1&query=$latitude,$longitude"
+
+    fun distanceKm(lat: Double, lng: Double): Double {
+        val r = 6371.0
+        val dLat = Math.toRadians(latitude - lat)
+        val dLng = Math.toRadians(longitude - lng)
+        val a = Math.sin(dLat / 2).let { it * it } +
+            Math.cos(Math.toRadians(lat)) * Math.cos(Math.toRadians(latitude)) * Math.sin(dLng / 2).let { it * it }
+        return r * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a))
+    }
 }
 
 object ShopCatalog {

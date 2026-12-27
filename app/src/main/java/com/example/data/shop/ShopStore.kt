@@ -86,7 +86,8 @@ object ShopStore {
                         videoUrl = d.getString("videoUrl").orEmpty(),
                         storeUrl = d.getString("storeUrl").orEmpty(),
                         hidden = d.getBoolean("hidden") ?: false,
-                        fromCloud = true
+                        fromCloud = true,
+                        outletIds = (d.get("availableAt") as? List<String>).orEmpty()
                     )
                 }.getOrNull()
             }.filter { it.name.isNotBlank() }
@@ -123,6 +124,7 @@ object ShopStore {
                 "videoUrl" to p.videoUrl,
                 "storeUrl" to p.storeUrl,
                 "hidden" to p.hidden,
+                "availableAt" to p.outletIds,
                 "updatedAt" to FieldValue.serverTimestamp()
             )
             if (p.fromCloud && p.id.isNotBlank()) {
@@ -149,6 +151,69 @@ object ShopStore {
                 runCatching { database.collection(MEDIA).document(ref.removePrefix(MEDIA_PREFIX)).delete().await() }
             }
             refresh(includeHidden = true)
+            null
+        } catch (e: Exception) {
+            "Couldn't delete: ${e.message ?: "check your connection"}"
+        }
+    }
+
+    // ---------------- Physical stores (shop_outlets) ----------------
+
+    private const val OUTLETS = "shop_outlets"
+
+    private val _outlets = MutableStateFlow<List<ShopOutlet>>(emptyList())
+    val outlets: StateFlow<List<ShopOutlet>> = _outlets.asStateFlow()
+
+    fun outlet(id: String) = _outlets.value.firstOrNull { it.id == id }
+
+    suspend fun refreshOutlets() {
+        val database = db ?: return
+        try {
+            _outlets.value = database.collection(OUTLETS).get().await().documents.mapNotNull { d ->
+                val lat = d.getDouble("latitude") ?: return@mapNotNull null
+                val lng = d.getDouble("longitude") ?: return@mapNotNull null
+                ShopOutlet(
+                    id = d.id,
+                    name = d.getString("name").orEmpty(),
+                    address = d.getString("address").orEmpty(),
+                    latitude = lat,
+                    longitude = lng,
+                    phone = d.getString("phone").orEmpty(),
+                    hours = d.getString("hours").orEmpty()
+                )
+            }.filter { it.name.isNotBlank() }
+        } catch (e: Exception) {
+            Log.w(TAG, "load stores: ${e.message}")
+        }
+    }
+
+    /** Admin: create or update a store. Returns an error message, or null when saved. */
+    suspend fun saveOutlet(o: ShopOutlet): String? {
+        val database = db ?: return "Cloud isn't set up in this build."
+        return try {
+            val data = hashMapOf<String, Any>(
+                "name" to o.name,
+                "address" to o.address,
+                "latitude" to o.latitude,
+                "longitude" to o.longitude,
+                "phone" to o.phone,
+                "hours" to o.hours,
+                "updatedAt" to FieldValue.serverTimestamp()
+            )
+            if (o.id.isBlank()) database.collection(OUTLETS).add(data).await()
+            else database.collection(OUTLETS).document(o.id).set(data).await()
+            refreshOutlets()
+            null
+        } catch (e: Exception) {
+            "Couldn't save: ${e.message ?: "check your connection"}"
+        }
+    }
+
+    suspend fun deleteOutlet(o: ShopOutlet): String? {
+        val database = db ?: return "Cloud isn't set up in this build."
+        return try {
+            database.collection(OUTLETS).document(o.id).delete().await()
+            refreshOutlets()
             null
         } catch (e: Exception) {
             "Couldn't delete: ${e.message ?: "check your connection"}"

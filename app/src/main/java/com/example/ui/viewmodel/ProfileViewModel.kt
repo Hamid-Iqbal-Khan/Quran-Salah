@@ -6,8 +6,6 @@ import com.example.data.firebase.AuthState
 import com.example.data.firebase.FirebaseAuthService
 import com.example.data.firebase.FirebaseUser
 import com.example.data.firebase.FirestoreService
-import com.example.data.firebase.PhoneAuthStep
-import com.google.firebase.auth.PhoneAuthProvider
 import com.example.data.local.SalahRecordEntity
 import com.example.data.model.UserRole
 import com.example.data.repository.SalahCalendarRepository
@@ -49,9 +47,34 @@ class ProfileViewModel(
     private val _authErrorMessage = MutableStateFlow<String?>(null)
     val authErrorMessage: StateFlow<String?> = _authErrorMessage.asStateFlow()
 
-    private val _phoneAuthStep = MutableStateFlow<PhoneAuthStep>(PhoneAuthStep.Idle)
-    val phoneAuthStep: StateFlow<PhoneAuthStep> = _phoneAuthStep.asStateFlow()
-    private var phoneResendToken: PhoneAuthProvider.ForceResendingToken? = null
+    /** Info message for email actions (e.g. "Password reset link sent"). */
+    private val _authInfoMessage = MutableStateFlow<String?>(null)
+    val authInfoMessage: StateFlow<String?> = _authInfoMessage.asStateFlow()
+
+    // ---- Profile details asked once after the first sign-in ----
+    private val _userCity = MutableStateFlow("")
+    val userCity: StateFlow<String> = _userCity.asStateFlow()
+
+    /** true = show the "Complete your profile" step (signed in, profile not filled yet). */
+    private val _needsProfile = MutableStateFlow(false)
+    val needsProfile: StateFlow<Boolean> = _needsProfile.asStateFlow()
+
+    private val _savingProfile = MutableStateFlow(false)
+    val savingProfile: StateFlow<Boolean> = _savingProfile.asStateFlow()
+
+    // ---- Admin: customers (signed-up users) ----
+    data class Customer(
+        val uid: String,
+        val name: String,
+        val email: String,
+        val phone: String,
+        val city: String,
+        val role: String,
+        val joinedAt: Long
+    )
+
+    private val _customers = MutableStateFlow<List<Customer>>(emptyList())
+    val customers: StateFlow<List<Customer>> = _customers.asStateFlow()
 
     /** Result message of the Admin "assign role" action. */
     private val _roleAssignMessage = MutableStateFlow<String?>(null)
@@ -126,7 +149,6 @@ class ProfileViewModel(
         _userEmail.value = user.email ?: ""
         _userPhone.value = user.phoneNumber ?: ""
         _userPhotoUrl.value = user.photoUrl
-        _phoneAuthStep.value = PhoneAuthStep.Idle
 
         // Restore preferences and the (admin-granted) role from Firestore, then save own profile
         viewModelScope.launch {
@@ -136,6 +158,10 @@ class ProfileViewModel(
                 ?.let { runCatching { UserRole.valueOf(it) }.getOrNull() }
                 ?: UserRole.NORMAL_USER
             (data?.get("preferredReciter") as? String)?.let { if (it.isNotBlank()) _preferredReciter.value = it }
+            (data?.get("phone") as? String)?.let { if (it.isNotBlank()) _userPhone.value = it }
+            _userCity.value = (data?.get("city") as? String).orEmpty()
+            // Ask for profile details once (only when the cloud is reachable, so we don't nag offline users)
+            _needsProfile.value = firestoreService?.isAvailable == true && data?.get("profileCompleted") != true
             syncProfileToFirestore()
         }
     }
@@ -147,6 +173,9 @@ class ProfileViewModel(
         _userName.value = ""
         _userEmail.value = ""
         _userPhone.value = ""
+        _userCity.value = ""
+        _needsProfile.value = false
+        _customers.value = emptyList()
         _currentUserRole.value = UserRole.NORMAL_USER
     }
 
@@ -166,62 +195,118 @@ class ProfileViewModel(
         }
     }
 
-    /** Step 1 of phone sign-in: send an SMS code. [phoneNumber] must include the country code. */
-    fun sendPhoneCode(activity: android.app.Activity, phoneNumber: String, resend: Boolean = false) {
+    // ---- Email and password ----
+
+    fun signInWithEmail(email: String, password: String) {
         val service = authService ?: return
-        val number = phoneNumber.filter { it.isDigit() || it == '+' }
-        if (!number.startsWith("+") || number.length < 9) {
-            _authErrorMessage.value = "Enter your number with country code, e.g. +91 98765 43210."
+        if (!email.contains("@") || password.isEmpty()) {
+            _authErrorMessage.value = "Enter your email and password."
             return
         }
-        _authErrorMessage.value = null
-        _phoneAuthStep.value = PhoneAuthStep.SendingCode
-        service.sendPhoneCode(
-            activity = activity,
-            phoneNumber = number,
-            resendToken = if (resend) phoneResendToken else null,
-            onCodeSent = { verificationId, token ->
-                phoneResendToken = token
-                _phoneAuthStep.value = PhoneAuthStep.CodeSent(number, verificationId)
-            },
-            onAutoVerified = { result ->
-                result.onSuccess { handleUserLoggedIn(it) }
-                    .onFailure { e ->
-                        _authErrorMessage.value = e.message
-                        _phoneAuthStep.value = PhoneAuthStep.Idle
-                    }
-            },
-            onError = { message ->
-                _authErrorMessage.value = message
-                _phoneAuthStep.value = PhoneAuthStep.Idle
-            }
-        )
+        viewModelScope.launch {
+            _isSigningIn.value = true
+            _authErrorMessage.value = null
+            _authInfoMessage.value = null
+            service.signInWithEmail(email, password)
+                .onSuccess { handleUserLoggedIn(it) }
+                .onFailure { _authErrorMessage.value = it.message }
+            _isSigningIn.value = false
+        }
     }
 
-    /** Step 2 of phone sign-in: confirm the 6-digit SMS code. */
-    fun verifyPhoneCode(code: String) {
+    fun createAccountWithEmail(name: String, email: String, password: String) {
         val service = authService ?: return
-        val step = _phoneAuthStep.value as? PhoneAuthStep.CodeSent ?: return
-        val digits = code.filter { it.isDigit() }
-        if (digits.length != 6) {
-            _authErrorMessage.value = "Enter the 6-digit code from the SMS."
+        when {
+            name.isBlank() -> { _authErrorMessage.value = "Enter your name."; return }
+            !email.contains("@") -> { _authErrorMessage.value = "Enter a valid email address."; return }
+            password.length < 6 -> { _authErrorMessage.value = "Use a password of at least 6 characters."; return }
+        }
+        viewModelScope.launch {
+            _isSigningIn.value = true
+            _authErrorMessage.value = null
+            _authInfoMessage.value = null
+            service.createAccountWithEmail(name, email, password)
+                .onSuccess { handleUserLoggedIn(it) }
+                .onFailure { _authErrorMessage.value = it.message }
+            _isSigningIn.value = false
+        }
+    }
+
+    fun sendPasswordReset(email: String) {
+        val service = authService ?: return
+        if (!email.contains("@")) {
+            _authErrorMessage.value = "Type your email address first, then tap \"Forgot password?\"."
             return
         }
         viewModelScope.launch {
             _authErrorMessage.value = null
-            _phoneAuthStep.value = PhoneAuthStep.Verifying
-            service.verifyPhoneCode(step.verificationId, digits)
-                .onSuccess { handleUserLoggedIn(it) }
-                .onFailure { e ->
-                    _authErrorMessage.value = e.message
-                    _phoneAuthStep.value = step
-                }
+            val err = service.sendPasswordReset(email)
+            if (err == null) _authInfoMessage.value = "We've emailed a link to reset your password to ${email.trim()}."
+            else _authErrorMessage.value = err
         }
     }
 
-    fun cancelPhoneSignIn() {
-        _phoneAuthStep.value = PhoneAuthStep.Idle
-        _authErrorMessage.value = null
+    fun clearAuthInfo() {
+        _authInfoMessage.value = null
+    }
+
+    // ---- Complete your profile ----
+
+    /**
+     * Saves the details asked after the first sign-in. Location is stored only as the city and an
+     * approximate position (about 1 km), used to show nearby mosques and shops.
+     */
+    fun saveProfileDetails(name: String, phone: String, city: String, latitude: Double?, longitude: Double?) {
+        val uid = _currentUserId.value ?: return
+        viewModelScope.launch {
+            _savingProfile.value = true
+            val ok = firestoreService?.saveProfileDetails(
+                userId = uid,
+                name = name.trim(),
+                phone = phone.trim(),
+                city = city.trim(),
+                approxLat = latitude?.let { Math.round(it * 100) / 100.0 },
+                approxLng = longitude?.let { Math.round(it * 100) / 100.0 }
+            ) ?: false
+            _savingProfile.value = false
+            if (ok) {
+                if (name.isNotBlank()) _userName.value = name.trim()
+                _userPhone.value = phone.trim()
+                _userCity.value = city.trim()
+                _needsProfile.value = false
+            } else {
+                _authErrorMessage.value = "Couldn't save your profile. Check your connection and try again."
+            }
+        }
+    }
+
+    /** "Later": hide the profile step for this session. */
+    fun skipProfileForNow() {
+        _needsProfile.value = false
+    }
+
+    /** Opens the profile step again (from "Edit profile"). */
+    fun editProfile() {
+        _needsProfile.value = true
+    }
+
+    // ---- Admin: customers ----
+
+    fun loadCustomers() {
+        if (_currentUserRole.value != UserRole.ADMIN) return
+        viewModelScope.launch {
+            _customers.value = firestoreService?.fetchUsers().orEmpty().map { (uid, d) ->
+                Customer(
+                    uid = uid,
+                    name = (d["name"] as? String).orEmpty(),
+                    email = (d["email"] as? String).orEmpty(),
+                    phone = (d["phone"] as? String).orEmpty(),
+                    city = (d["city"] as? String).orEmpty(),
+                    role = (d["role"] as? String) ?: "NORMAL_USER",
+                    joinedAt = (d["createdAt"] as? Long) ?: (d["updatedAt"] as? Long) ?: 0L
+                )
+            }.sortedByDescending { it.joinedAt }
+        }
     }
 
     fun signOut() {

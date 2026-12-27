@@ -208,10 +208,9 @@ class FirestoreService(private val context: Context) {
             )
             if (!email.isNullOrBlank()) data["email"] = email.lowercase()
             if (!phone.isNullOrBlank()) data["phone"] = phone
-            db.collection("users")
-                .document(userId)
-                .set(data, SetOptions.merge())
-                .await()
+            val ref = db.collection("users").document(userId)
+            if (!ref.get().await().contains("createdAt")) data["createdAt"] = System.currentTimeMillis()
+            ref.set(data, SetOptions.merge()).await()
             true
         } catch (e: Exception) {
             Log.e("FirestoreService", "saveUserProfile error: ${e.message}", e)
@@ -242,6 +241,47 @@ class FirestoreService(private val context: Context) {
         } catch (e: Exception) {
             Log.e("FirestoreService", "assignRole error: ${e.message}", e)
             "Couldn't update the role. Only Admins can do this."
+        }
+    }
+
+    /** Saves the "Complete your profile" details for the signed-in user (never the role). */
+    suspend fun saveProfileDetails(
+        userId: String,
+        name: String,
+        phone: String,
+        city: String,
+        approxLat: Double?,
+        approxLng: Double?
+    ): Boolean {
+        val db = firestore ?: return false
+        return try {
+            val data = hashMapOf<String, Any>(
+                "phone" to phone,
+                "city" to city,
+                "profileCompleted" to true,
+                "updatedAt" to System.currentTimeMillis()
+            )
+            if (name.isNotBlank()) data["name"] = name
+            if (approxLat != null && approxLng != null) {
+                data["approxLat"] = approxLat
+                data["approxLng"] = approxLng
+            }
+            db.collection("users").document(userId).set(data, SetOptions.merge()).await()
+            true
+        } catch (e: Exception) {
+            Log.e("FirestoreService", "saveProfileDetails error: ${e.message}", e)
+            false
+        }
+    }
+
+    /** Admin only (enforced by rules): everyone who has signed up, with their profile fields. */
+    suspend fun fetchUsers(limit: Long = 500): List<Pair<String, Map<String, Any>>> {
+        val db = firestore ?: return emptyList()
+        return try {
+            db.collection("users").limit(limit).get().await().documents.mapNotNull { d -> d.data?.let { d.id to it } }
+        } catch (e: Exception) {
+            Log.e("FirestoreService", "fetchUsers error: ${e.message}", e)
+            emptyList()
         }
     }
 

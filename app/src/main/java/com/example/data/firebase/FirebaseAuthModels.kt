@@ -14,11 +14,3 @@ sealed class AuthState {
     object LoggedOut : AuthState()
     data class LoggedIn(val user: FirebaseUser) : AuthState()
 }
-
-/** Progress of a phone-number (SMS OTP) sign-in. */
-sealed class PhoneAuthStep {
-    object Idle : PhoneAuthStep()
-    object SendingCode : PhoneAuthStep()
-    data class CodeSent(val phoneNumber: String, val verificationId: String) : PhoneAuthStep()
-    object Verifying : PhoneAuthStep()
-}
