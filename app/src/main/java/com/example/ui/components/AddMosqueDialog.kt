@@ -104,7 +104,7 @@ fun AddMosqueDialog(
                             style = MaterialTheme.typography.titleLarge,
                             fontWeight = FontWeight.Bold
                         )
-                        Text("An Admin will check it before it's shown to everyone", fontSize = 12.sp, color = CleanMinTextMuted)
+                        Text("It will be reviewed before it's shown to everyone", fontSize = 12.sp, color = CleanMinTextMuted)
                     }
                     IconButton(onClick = onDismiss) { Icon(Icons.Filled.Close, contentDescription = "Close") }
                 }
@@ -359,7 +359,7 @@ private fun SubmittedView(onDone: () -> Unit) {
         Text("JazakAllahu khairan!", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
         Spacer(Modifier.height(8.dp))
         Text(
-            "The mosque has been sent to the Admin. Once approved, everyone nearby will see it and its prayer times.",
+            "Thank you! The mosque has been sent for review. Once approved, everyone nearby will see it and its prayer times.",
             fontSize = 14.sp,
             color = CleanMinTextSecondary,
             textAlign = androidx.compose.ui.text.style.TextAlign.Center

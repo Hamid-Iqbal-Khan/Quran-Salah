@@ -75,6 +75,7 @@ class MainActivity : ComponentActivity() {
         // Load the Indo-Pak Quran text in the background for the reader
         com.example.data.quran.IndoPakQuranText.load(applicationContext)
         com.example.data.shop.ShopCart.init(applicationContext)
+        com.example.data.shop.ShopStore.init(applicationContext)
         enableEdgeToEdge(
             statusBarStyle = SystemBarStyle.light(
                 android.graphics.Color.TRANSPARENT,
@@ -411,9 +412,12 @@ class MainActivity : ComponentActivity() {
                                                             profileViewModel = profileViewModel,
                                                             onNavigateToQibla = { isShowingQiblaScreen = true }
                                                         )
-                                                        NavigationDestination.SHOP -> com.example.ui.screens.ShopScreen()
+                                                        NavigationDestination.SHOP -> com.example.ui.screens.ShopScreen(
+                                                            isAdmin = profileViewModel.currentUserRole.collectAsState().value == com.example.data.model.UserRole.ADMIN
+                                                        )
                                                         NavigationDestination.PROFILE -> ProfileScreen(
                                                             onBack = { currentDestination = NavigationDestination.HOME },
+                                                            onOpenShop = { currentDestination = NavigationDestination.SHOP },
                                                             profileViewModel = profileViewModel,
                                                             mosqueViewModel = mosqueViewModel,
                                                             quranViewModel = quranViewModel,

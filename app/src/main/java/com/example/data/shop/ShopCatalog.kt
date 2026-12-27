@@ -30,8 +30,19 @@ data class ShopProduct(
     val mrp: Int = 0,
     val imageUrl: String,
     val sizes: List<String> = emptyList(),
-    val inStock: Boolean = true
+    val inStock: Boolean = true,
+    /** More photos after [imageUrl] (links or "media:<id>"). */
+    val extraImages: List<String> = emptyList(),
+    /** Video link (YouTube, Instagram, Drive...). */
+    val videoUrl: String = "",
+    /** Link to buy this item in an online store. */
+    val storeUrl: String = "",
+    /** Hidden from shoppers (Admins still see it). */
+    val hidden: Boolean = false,
+    /** True for products added by an Admin (stored in the cloud), false for built-in samples. */
+    val fromCloud: Boolean = false
 ) {
+    val images: List<String> get() = (listOf(imageUrl) + extraImages).filter { it.isNotBlank() }
     val isOnOffer: Boolean get() = mrp > price
     val discountPercent: Int get() = if (isOnOffer) ((mrp - price) * 100 / mrp) else 0
 }

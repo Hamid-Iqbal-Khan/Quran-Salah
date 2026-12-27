@@ -28,7 +28,7 @@ object ShopCart {
         _items.value = raw.split(";").mapNotNull { entry ->
             val k = entry.substringBeforeLast("=", "")
             val q = entry.substringAfterLast("=", "").toIntOrNull()
-            if (k.isBlank() || q == null || q <= 0 || ShopCatalog.product(k.substringBefore("|")) == null) null else k to q
+            if (k.isBlank() || q == null || q <= 0) null else k to q
         }.toMap()
     }
 
@@ -46,7 +46,7 @@ object ShopCart {
     fun clear() = save(emptyMap())
 
     fun lines(map: Map<String, Int> = _items.value): List<CartLine> = map.mapNotNull { (k, q) ->
-        ShopCatalog.product(k.substringBefore("|"))?.let { CartLine(it, k.substringAfter("|", ""), q) }
+        ShopStore.product(k.substringBefore("|"))?.let { CartLine(it, k.substringAfter("|", ""), q) }
     }
 
     private fun save(map: Map<String, Int>) {

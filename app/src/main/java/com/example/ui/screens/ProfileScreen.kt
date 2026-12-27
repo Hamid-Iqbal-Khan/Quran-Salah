@@ -49,7 +49,8 @@ fun ProfileScreen(
     quranViewModel: QuranViewModel,
     salahViewModel: SalahViewModel? = null,
     modifier: Modifier = Modifier,
-    onBack: (() -> Unit)? = null
+    onBack: (() -> Unit)? = null,
+    onOpenShop: () -> Unit = {}
 ) {
     val currentUserRole by profileViewModel.currentUserRole.collectAsState()
     val userName by profileViewModel.userName.collectAsState()
@@ -142,6 +143,13 @@ fun ProfileScreen(
             if (currentUserRole == UserRole.ADMIN) {
                 item {
                     Column(modifier = Modifier.fillMaxWidth()) {
+                        AdminToolsCard(
+                            pendingMosques = pendingSubmissions.size,
+                            onOpenShop = onOpenShop
+                        )
+
+                        Spacer(modifier = Modifier.height(16.dp))
+
                         AdminRoleManager(profileViewModel = profileViewModel)
 
                         Spacer(modifier = Modifier.height(16.dp))
@@ -804,6 +812,60 @@ private fun MosqueSubmissionCard(
                     colors = ButtonDefaults.buttonColors(containerColor = IslamicEmerald)
                 ) { Text("Approve") }
             }
+        }
+    }
+}
+
+
+/** Shown only to Admins (role read from the database after sign-in). */
+@Composable
+private fun AdminToolsCard(pendingMosques: Int, onOpenShop: () -> Unit) {
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(18.dp),
+        colors = CardDefaults.cardColors(containerColor = Color(0xFFEFF6FF)),
+        border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFFBFDBFE))
+    ) {
+        Column(Modifier.padding(16.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Icon(Icons.Filled.AdminPanelSettings, contentDescription = null, tint = Color(0xFF1D4ED8))
+                Spacer(Modifier.width(8.dp))
+                Text("Admin tools", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = Color(0xFF1E3A8A))
+            }
+            Spacer(Modifier.height(10.dp))
+            AdminToolRow(Icons.Filled.Storefront, "Shop products", "Add items with price, photos, video & store link; edit, hide or delete", onOpenShop)
+            AdminToolRow(
+                Icons.Filled.Mosque,
+                "Mosques to review",
+                if (pendingMosques > 0) "$pendingMosques waiting — see the list below" else "Nothing waiting right now",
+                null
+            )
+            AdminToolRow(Icons.Filled.ManageAccounts, "Manage roles", "Make another user an Admin — below", null)
+        }
+    }
+}
+
+@Composable
+private fun AdminToolRow(icon: androidx.compose.ui.graphics.vector.ImageVector, title: String, subtitle: String, onClick: (() -> Unit)?) {
+    Surface(
+        onClick = onClick ?: {},
+        enabled = onClick != null,
+        color = Color.Transparent,
+        shape = RoundedCornerShape(12.dp)
+    ) {
+        Row(Modifier.fillMaxWidth().padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+            Box(
+                Modifier
+                    .size(38.dp)
+                    .background(Color.White, RoundedCornerShape(10.dp)),
+                contentAlignment = Alignment.Center
+            ) { Icon(icon, contentDescription = null, tint = Color(0xFF1D4ED8), modifier = Modifier.size(20.dp)) }
+            Spacer(Modifier.width(12.dp))
+            Column(Modifier.weight(1f)) {
+                Text(title, fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
+                Text(subtitle, fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            if (onClick != null) Icon(Icons.Filled.ChevronRight, contentDescription = null, tint = Color(0xFF1D4ED8))
         }
     }
 }

@@ -46,6 +46,8 @@ import com.example.data.shop.ShopCart
 import com.example.data.shop.ShopCatalog
 import com.example.data.shop.ShopCategory
 import com.example.data.shop.ShopProduct
+import com.example.data.shop.ShopStore
+import com.example.ui.components.ProductEditorDialog
 import com.example.ui.theme.*
 import java.text.NumberFormat
 import java.util.Locale
@@ -57,11 +59,21 @@ private val Gold = Color(0xFFB45309)
 fun formatRupees(amount: Int): String =
     "₹" + NumberFormat.getIntegerInstance(Locale("en", "IN")).format(amount)
 
-/** Shop tab: offers, categories → kinds of item → product → cart. */
+/**
+ * Shop tab: offers, categories → kinds of item → product → cart.
+ * When [isAdmin] (role read from the database after sign-in), editing tools appear:
+ * add / edit / hide / delete products with photos, video and store links.
+ */
 @Composable
-fun ShopScreen(modifier: Modifier = Modifier) {
+fun ShopScreen(modifier: Modifier = Modifier, isAdmin: Boolean = false) {
     val cart by ShopCart.items.collectAsState()
-    val cartCount = cart.values.sum()
+    val products by ShopStore.products.collectAsState()
+    val cartCount = ShopCart.lines(cart).sumOf { it.quantity }
+
+    LaunchedEffect(isAdmin) { ShopStore.refresh(includeHidden = isAdmin) }
+
+    // Admin editor: null = closed; a product with blank id = new product (category preset)
+    var editing by remember { mutableStateOf<ShopProduct?>(null) }
 
     var openCategoryId by rememberSaveable { mutableStateOf<String?>(null) }
     var openProductId by rememberSaveable { mutableStateOf<String?>(null) }
@@ -75,6 +87,8 @@ fun ShopScreen(modifier: Modifier = Modifier) {
         val catId = openCategoryId
         if (catId == null) {
             ShopHome(
+                products = products,
+                isAdmin = isAdmin,
                 cartCount = cartCount,
                 onCart = { showCart = true },
                 onCategory = { openCategoryId = it },
@@ -83,18 +97,51 @@ fun ShopScreen(modifier: Modifier = Modifier) {
         } else {
             CategoryPage(
                 categoryId = catId,
+                products = products,
+                isAdmin = isAdmin,
                 cartCount = cartCount,
                 onBack = { openCategoryId = null },
                 onCart = { showCart = true },
                 onProduct = { openProductId = it.id }
             )
         }
+
+        if (isAdmin) {
+            ExtendedFloatingActionButton(
+                onClick = {
+                    editing = ShopProduct(
+                        id = "", categoryId = catId?.takeIf { it != OFFERS_ID } ?: ShopCatalog.categories.first().id,
+                        type = "", name = "", description = "", price = 0, imageUrl = ""
+                    )
+                },
+                containerColor = CleanMinPrimary,
+                contentColor = Color.White,
+                icon = { Icon(Icons.Filled.Add, contentDescription = null) },
+                text = { Text("Add product") },
+                modifier = Modifier
+                    .align(Alignment.BottomEnd)
+                    .padding(16.dp)
+            )
+        }
+    }
+
+    editing?.let { p ->
+        ProductEditorDialog(
+            initial = p,
+            onDismiss = { editing = null },
+            onDone = { editing = null }
+        )
     }
 
     openProductId?.let { id ->
-        ShopCatalog.product(id)?.let { p ->
+        products.firstOrNull { it.id == id }?.let { p ->
             ProductDialog(
                 product = p,
+                isAdmin = isAdmin,
+                onEdit = {
+                    openProductId = null
+                    editing = p
+                },
                 onDismiss = { openProductId = null },
                 onGoToCart = {
                     openProductId = null
@@ -117,12 +164,15 @@ fun ShopScreen(modifier: Modifier = Modifier) {
 
 @Composable
 private fun ShopHome(
+    products: List<ShopProduct>,
+    isAdmin: Boolean,
     cartCount: Int,
     onCart: () -> Unit,
     onCategory: (String) -> Unit,
     onProduct: (ShopProduct) -> Unit
 ) {
-    val offers = remember { ShopCatalog.offers }
+    val offers = products.filter { it.isOnOffer }.sortedByDescending { it.discountPercent }
+    val usingSamples by ShopStore.usingSamples.collectAsState()
     val bestDiscount = offers.maxOfOrNull { it.discountPercent } ?: 0
 
     LazyVerticalGrid(
@@ -134,6 +184,9 @@ private fun ShopHome(
     ) {
         item(span = { GridItemSpan(maxLineSpan) }) {
             ShopTopBar(title = "Shop", subtitle = "Islamic essentials", cartCount = cartCount, onCart = onCart)
+        }
+        if (isAdmin) {
+            item(span = { GridItemSpan(maxLineSpan) }) { AdminStrip(usingSamples) }
         }
 
         // Offers banner
@@ -204,8 +257,30 @@ private fun ShopHome(
             }
         }
 
-        item(span = { GridItemSpan(maxLineSpan) }) {
-            PreviewNote()
+        if (usingSamples) {
+            item(span = { GridItemSpan(maxLineSpan) }) { PreviewNote() }
+        }
+        item(span = { GridItemSpan(maxLineSpan) }) { Spacer(Modifier.height(if (isAdmin) 72.dp else 0.dp)) }
+    }
+}
+
+@Composable
+private fun AdminStrip(usingSamples: Boolean) {
+    Surface(
+        color = Color(0xFFEFF6FF),
+        shape = RoundedCornerShape(12.dp),
+        border = BorderStroke(1.dp, Color(0xFFBFDBFE)),
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
+            Icon(Icons.Filled.EditNote, contentDescription = null, tint = Color(0xFF1D4ED8), modifier = Modifier.size(20.dp))
+            Spacer(Modifier.width(8.dp))
+            Text(
+                if (usingSamples) "You're seeing sample items. Tap \"Add product\" — once your first product is saved, the samples go away."
+                else "Tap any product to edit, hide or delete it. Use \"Add product\" for new items.",
+                fontSize = 12.sp,
+                color = Color(0xFF1E3A8A)
+            )
         }
     }
 }
@@ -288,6 +363,8 @@ private fun CategoryTile(cat: ShopCategory, onClick: () -> Unit) {
 @Composable
 private fun CategoryPage(
     categoryId: String,
+    products: List<ShopProduct>,
+    isAdmin: Boolean,
     cartCount: Int,
     onBack: () -> Unit,
     onCart: () -> Unit,
@@ -295,12 +372,12 @@ private fun CategoryPage(
 ) {
     val isOffers = categoryId == OFFERS_ID
     val category = ShopCatalog.category(categoryId)
-    val all = remember(categoryId) { if (isOffers) ShopCatalog.offers else ShopCatalog.productsIn(categoryId) }
-    // For offers, the "types" are the categories that have offers
-    val types = remember(categoryId) {
-        if (isOffers) ShopCatalog.categories.filter { c -> all.any { it.categoryId == c.id } }.map { it.name }
-        else category?.types.orEmpty()
-    }
+    val all = if (isOffers) products.filter { it.isOnOffer }.sortedByDescending { it.discountPercent }
+    else products.filter { it.categoryId == categoryId }
+    val usingSamples by ShopStore.usingSamples.collectAsState()
+    // For offers, the "types" are the categories that have offers; otherwise the category's kinds plus any new ones
+    val types = if (isOffers) ShopCatalog.categories.filter { c -> all.any { it.categoryId == c.id } }.map { it.name }
+    else (category?.types.orEmpty() + all.map { it.type }.filter { it.isNotBlank() }).distinct()
     var selected by rememberSaveable(categoryId) { mutableStateOf<String?>(null) }
     val shown = all.filter { p ->
         selected == null || (if (isOffers) ShopCatalog.category(p.categoryId)?.name == selected else p.type == selected)
@@ -348,7 +425,10 @@ private fun CategoryPage(
         items(shown, key = { it.id }) { p ->
             ProductCard(p, onClick = { onProduct(p) })
         }
-        item(span = { GridItemSpan(maxLineSpan) }) { PreviewNote() }
+        if (usingSamples) {
+            item(span = { GridItemSpan(maxLineSpan) }) { PreviewNote() }
+        }
+        item(span = { GridItemSpan(maxLineSpan) }) { Spacer(Modifier.height(if (isAdmin) 72.dp else 0.dp)) }
     }
 }
 
@@ -370,6 +450,21 @@ private fun ProductCard(p: ShopProduct, modifier: Modifier = Modifier, onClick: 
                     .fillMaxWidth()
                     .aspectRatio(1f)
             )
+            if (p.hidden || !p.inStock) {
+                Surface(
+                    color = Color(0xCC111827),
+                    shape = RoundedCornerShape(bottomStart = 10.dp),
+                    modifier = Modifier.align(Alignment.TopEnd)
+                ) {
+                    Text(
+                        if (p.hidden) "HIDDEN" else "OUT OF STOCK",
+                        color = Color.White,
+                        fontSize = 10.sp,
+                        fontWeight = FontWeight.ExtraBold,
+                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
+                    )
+                }
+            }
             if (p.isOnOffer) {
                 Surface(
                     color = OfferRed,
@@ -437,7 +532,18 @@ private fun PriceRow(p: ShopProduct, big: Boolean) {
 // ---------------------------------------------------------------- Product detail
 
 @Composable
-private fun ProductDialog(product: ShopProduct, onDismiss: () -> Unit, onGoToCart: () -> Unit) {
+private fun ProductDialog(
+    product: ShopProduct,
+    isAdmin: Boolean,
+    onEdit: () -> Unit,
+    onDismiss: () -> Unit,
+    onGoToCart: () -> Unit
+) {
+    val context = LocalContext.current
+    fun open(url: String) {
+        val fixed = if (url.startsWith("http://") || url.startsWith("https://")) url else "https://$url"
+        runCatching { context.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(fixed))) }
+    }
     val category = ShopCatalog.category(product.categoryId)
     var size by remember(product.id) { mutableStateOf(product.sizes.firstOrNull().orEmpty()) }
     var qty by remember(product.id) { mutableIntStateOf(1) }
@@ -456,14 +562,46 @@ private fun ProductDialog(product: ShopProduct, onDismiss: () -> Unit, onGoToCar
                         .verticalScroll(rememberScrollState())
                 ) {
                     Box {
-                        ShopImage(
-                            product.imageUrl,
-                            category?.emoji ?: "🛍️",
-                            Modifier
+                        val photos = product.images.ifEmpty { listOf("") }
+                        val pager = androidx.compose.foundation.pager.rememberPagerState { photos.size }
+                        androidx.compose.foundation.pager.HorizontalPager(
+                            state = pager,
+                            modifier = Modifier
                                 .fillMaxWidth()
                                 .heightIn(max = 420.dp)
                                 .aspectRatio(1f)
-                        )
+                        ) { page ->
+                            ShopImage(photos[page], category?.emoji ?: "🛍️", Modifier.fillMaxSize())
+                        }
+                        if (photos.size > 1) {
+                            Row(
+                                Modifier
+                                    .align(Alignment.BottomCenter)
+                                    .padding(10.dp),
+                                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                            ) {
+                                repeat(photos.size) { i ->
+                                    Box(
+                                        Modifier
+                                            .size(if (i == pager.currentPage) 9.dp else 7.dp)
+                                            .clip(CircleShape)
+                                            .background(if (i == pager.currentPage) Color.White else Color.White.copy(alpha = 0.55f))
+                                    )
+                                }
+                            }
+                        }
+                        if (isAdmin) {
+                            FilledTonalButton(
+                                onClick = onEdit,
+                                modifier = Modifier
+                                    .align(Alignment.TopEnd)
+                                    .padding(12.dp)
+                            ) {
+                                Icon(Icons.Filled.Edit, contentDescription = null, modifier = Modifier.size(16.dp))
+                                Spacer(Modifier.width(4.dp))
+                                Text("Edit")
+                            }
+                        }
                         IconButton(
                             onClick = onDismiss,
                             modifier = Modifier
@@ -488,6 +626,26 @@ private fun ProductDialog(product: ShopProduct, onDismiss: () -> Unit, onGoToCar
                         Spacer(Modifier.height(14.dp))
                         Text(product.description, fontSize = 14.sp, lineHeight = 20.sp)
 
+                        if (product.videoUrl.isNotBlank() || product.storeUrl.isNotBlank()) {
+                            Spacer(Modifier.height(14.dp))
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                if (product.videoUrl.isNotBlank()) {
+                                    OutlinedButton(onClick = { open(product.videoUrl) }, shape = RoundedCornerShape(12.dp)) {
+                                        Icon(Icons.Filled.PlayCircle, contentDescription = null, tint = OfferRed, modifier = Modifier.size(18.dp))
+                                        Spacer(Modifier.width(6.dp))
+                                        Text("Watch video")
+                                    }
+                                }
+                                if (product.storeUrl.isNotBlank()) {
+                                    OutlinedButton(onClick = { open(product.storeUrl) }, shape = RoundedCornerShape(12.dp)) {
+                                        Icon(Icons.Filled.Storefront, contentDescription = null, tint = CleanMinPrimary, modifier = Modifier.size(18.dp))
+                                        Spacer(Modifier.width(6.dp))
+                                        Text("View in store")
+                                    }
+                                }
+                            }
+                        }
+
                         if (product.sizes.isNotEmpty()) {
                             Spacer(Modifier.height(18.dp))
                             Text("Size", fontWeight = FontWeight.Bold, fontSize = 14.sp)
@@ -504,8 +662,10 @@ private fun ProductDialog(product: ShopProduct, onDismiss: () -> Unit, onGoToCar
                         Spacer(Modifier.height(6.dp))
                         QuantityStepper(qty, onChange = { qty = it.coerceIn(1, 20) })
 
-                        Spacer(Modifier.height(16.dp))
-                        PreviewNote()
+                        if (!product.fromCloud) {
+                            Spacer(Modifier.height(16.dp))
+                            PreviewNote()
+                        }
                     }
                 }
 
@@ -712,16 +872,19 @@ private fun PreviewNote() {
 
 /** Product / category photo with an emoji tile underneath (shown while loading, offline, or with no photo). */
 @Composable
-private fun ShopImage(url: String, emoji: String, modifier: Modifier = Modifier) {
+internal fun ShopImage(url: String, emoji: String, modifier: Modifier = Modifier) {
     val context = LocalContext.current
     Box(
         modifier.background(Brush.linearGradient(listOf(CleanMinPrimaryContainer, Color(0xFFF1F5E9)))),
         contentAlignment = Alignment.Center
     ) {
         Text(emoji, fontSize = 40.sp)
-        if (url.isNotBlank()) {
+        val model: Any? = if (url.startsWith(ShopStore.MEDIA_PREFIX)) {
+            produceState<java.io.File?>(null, url) { value = ShopStore.mediaFile(url) }.value
+        } else url.takeIf { it.isNotBlank() }
+        if (model != null) {
             AsyncImage(
-                model = ImageRequest.Builder(context).data(url).crossfade(true).build(),
+                model = ImageRequest.Builder(context).data(model).crossfade(true).build(),
                 contentDescription = null,
                 contentScale = ContentScale.Crop,
                 modifier = Modifier.matchParentSize()

@@ -168,7 +168,7 @@ fun MosqueCard(
                 Spacer(modifier = Modifier.height(10.dp))
                 val (badgeColor, textColor, label) = when (mosque.status) {
                     MosqueStatus.APPROVED -> Triple(Color(0xFFDCFCE7), Color(0xFF15803D), "Verified & Public")
-                    MosqueStatus.PENDING -> Triple(Color(0xFFFEF3C7), Color(0xFFB45309), "Pending Admin Approval")
+                    MosqueStatus.PENDING -> Triple(Color(0xFFFEF3C7), Color(0xFFB45309), "Pending review")
                     MosqueStatus.REJECTED -> Triple(Color(0xFFFEE2E2), Color(0xFFB91C1C), "Rejected: ${mosque.rejectionReason}")
                 }
                 Surface(

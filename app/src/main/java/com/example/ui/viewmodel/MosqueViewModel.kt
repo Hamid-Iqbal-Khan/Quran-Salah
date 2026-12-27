@@ -46,7 +46,7 @@ class MosqueViewModel(private val mosqueRepository: MosqueRepository) : ViewMode
             mosqueRepository.submitMosqueByManager(
                 mosque.copy(managerEmail = _managerEmail.value)
             )
-            _statusMessage.value = "Mosque registration submitted! Waiting for Admin verification."
+            _statusMessage.value = "Mosque submitted! It will appear after review."
             onComplete()
         }
     }

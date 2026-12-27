@@ -16,4 +16,4 @@ In the app: **Profile → About this app → Sources & Credits**.
 
 ## Shop (preview)
 
-The Shop tab uses sample items, prices and photos. Photos are free-licence images from Unsplash (https://unsplash.com/license), loaded from the internet. Replace the items in `app/src/main/java/com/example/data/shop/ShopCatalog.kt` with your own products and photos before selling.
+The Shop tab uses sample items, prices and photos. Photos are free-licence images from Unsplash (https://unsplash.com/license), loaded from the internet. Sign in with an Admin account and open the Shop tab: an **Add product** button appears. As soon as the first product is saved, the sample items are no longer shown.

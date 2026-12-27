@@ -105,7 +105,7 @@ private fun SignedInAccount(
                 )
             }
             Spacer(modifier = Modifier.height(6.dp))
-            RoleBadge(role)
+            if (role == UserRole.ADMIN) RoleBadge(role)
         }
     }
 
@@ -345,7 +345,7 @@ private fun SignInOptions(profileViewModel: ProfileViewModel) {
 
     Spacer(modifier = Modifier.height(8.dp))
     Text(
-        text = "Anyone signed in can add mosques and prayer times; an Admin approves them.",
+        text = "Signed in, you can add mosques and their prayer times. They appear for everyone after a quick review.",
         fontSize = 11.sp,
         color = CleanMinTextMuted
     )

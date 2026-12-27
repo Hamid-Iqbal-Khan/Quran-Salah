@@ -49,3 +49,16 @@ The next build will have working sign-in.
 - **WhatsApp OTP** isn't supported by Firebase. It needs Meta WhatsApp Business API approval, paid
   per-message templates and a backend server; SMS OTP is the standard equivalent.
 - Reading Quran, prayer times, Qibla and Hadith never require an account.
+
+## What an Admin account can do
+
+Nothing in the app mentions Admin to ordinary users. After you sign in with an account whose
+`role` is `ADMIN` in Firestore, these appear automatically:
+
+- **Shop tab** → **Add product** button; tap any product → **Edit** (price, offer price, description,
+  sizes, photos from the phone or links, video link, store link, in stock, hide, delete).
+- **Profile** → **Admin tools**: shop products, mosques to review (approve / reject), manage roles.
+
+Publish the updated `firestore.rules` (it now covers `shop_products` and `shop_media`), otherwise
+saving products will be refused.
+

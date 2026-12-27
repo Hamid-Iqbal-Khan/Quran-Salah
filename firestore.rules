@@ -51,6 +51,18 @@ service cloud.firestore {
       allow update, delete: if isAdmin();
     }
 
+    // Shop: everyone can see products and their photos; only Admins add, edit or delete them.
+    match /shop_products/{productId} {
+      allow read: if true;
+      allow write: if isAdmin();
+    }
+    match /shop_media/{mediaId} {
+      allow read: if true;
+      allow create, update: if isAdmin() && request.resource.data.data is string
+                            && request.resource.data.data.size() < 900000;
+      allow delete: if isAdmin();
+    }
+
     // Legacy collection from older versions: read-only for everyone, Admin-managed.
     match /mosques/{mosqueId} {
       allow read: if true;
