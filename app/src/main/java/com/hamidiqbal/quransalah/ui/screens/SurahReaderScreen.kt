@@ -1,0 +1,480 @@
+package com.hamidiqbal.quransalah.ui.screens
+
+import com.hamidiqbal.quransalah.data.quran.bismillahFor
+import android.content.Intent
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.*
+import androidx.compose.material.icons.outlined.*
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.hamidiqbal.quransalah.data.audio.AudioPlaybackState
+import com.hamidiqbal.quransalah.data.model.Ayah
+import com.hamidiqbal.quransalah.data.model.QuranArabicFont
+import com.hamidiqbal.quransalah.data.model.TranslationLanguage
+import com.hamidiqbal.quransalah.ui.components.ArabicFontSelectionDialog
+import com.hamidiqbal.quransalah.ui.components.AudioPlayerBottomBar
+import com.hamidiqbal.quransalah.ui.components.AyahItemCard
+import com.hamidiqbal.quransalah.ui.components.FontSizeSettingsDialog
+import com.hamidiqbal.quransalah.ui.components.MushafPageReader
+import com.hamidiqbal.quransalah.ui.components.ReciterSelectionBottomSheet
+import com.hamidiqbal.quransalah.ui.theme.*
+import com.hamidiqbal.quransalah.ui.viewmodel.QuranReaderTarget
+import com.hamidiqbal.quransalah.ui.viewmodel.QuranReadingMode
+import com.hamidiqbal.quransalah.ui.viewmodel.QuranViewModel
+import kotlinx.coroutines.launch
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun SurahReaderScreen(
+    quranViewModel: QuranViewModel,
+    onBackClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val context = LocalContext.current
+    val coroutineScope = rememberCoroutineScope()
+    val listState = rememberLazyListState()
+    val mushafListState = rememberLazyListState()
+    val pendingScrollTarget by quranViewModel.pendingScrollTarget.collectAsState()
+
+    val currentTarget by quranViewModel.currentTarget.collectAsState()
+    val ayahs by quranViewModel.currentAyahs.collectAsState()
+    val isLoading by quranViewModel.isLoadingAyahs.collectAsState()
+    val readingMode by quranViewModel.readingMode.collectAsState()
+    val showTranslation by quranViewModel.showTranslation.collectAsState()
+    val selectedArabicFont by quranViewModel.selectedArabicFont.collectAsState()
+    val selectedLanguage by quranViewModel.selectedLanguage.collectAsState()
+    val selectedReciter by quranViewModel.selectedReciter.collectAsState()
+    val arabicFontSize by quranViewModel.arabicFontSize.collectAsState()
+    val translationFontSize by quranViewModel.translationFontSize.collectAsState()
+    val showTransliteration by quranViewModel.showTransliteration.collectAsState()
+    val playbackState by quranViewModel.playbackState.collectAsState()
+    val bookmarks by quranViewModel.allBookmarks.collectAsState()
+    val lastSeen by quranViewModel.lastSeen.collectAsState()
+    val highlightedAyah by quranViewModel.highlightedAyah.collectAsState()
+
+    var showFontDialog by remember { mutableStateOf(false) }
+    var showFontSelectionDialog by remember { mutableStateOf(false) }
+    var showReciterSheet by remember { mutableStateOf(false) }
+
+    val surahTitle = when (val t = currentTarget) {
+        is QuranReaderTarget.SurahTarget -> t.surah.nameEnglish
+        is QuranReaderTarget.JuzTarget -> "Para ${t.juz.juzNumber}: ${t.juz.nameEnglish}"
+        else -> "Quran Reader"
+    }
+
+    val surahArabicTitle = when (val t = currentTarget) {
+        is QuranReaderTarget.SurahTarget -> t.surah.nameArabic
+        is QuranReaderTarget.JuzTarget -> t.juz.nameArabic
+        else -> ""
+    }
+
+    // When translations are disabled or readingMode is MUSHAF_PAGE, display the full continuous Mushaf page
+    val isMushafPageView = !showTranslation || readingMode == QuranReadingMode.MUSHAF_PAGE
+
+    // Only show the script name next to its icon when there is room (tablets / landscape)
+    val showScriptLabel = LocalConfiguration.current.screenWidthDp >= 600
+
+    // Jump straight to the requested ayah (e.g. when opened from a bookmark or history)
+    LaunchedEffect(ayahs, pendingScrollTarget, isMushafPageView) {
+        val target = pendingScrollTarget ?: return@LaunchedEffect
+        if (ayahs.isEmpty()) return@LaunchedEffect
+        val ayahIndex = ayahs.indexOfFirst {
+            it.surahNumber == target.first && it.numberInSurah == target.second
+        }
+        if (ayahIndex >= 0) {
+            if (isMushafPageView) {
+                // Mushaf view: control bar + header banner (+ Bismillah except At-Tawbah), then 7 ayahs per page
+                val isTawbah = (currentTarget as? QuranReaderTarget.SurahTarget)?.surah?.number == 9
+                val headerItems = if (isTawbah) 2 else 3
+                mushafListState.scrollToItem(headerItems + ayahIndex / 7)
+            } else {
+                // Verse view: header banner, then one item per ayah
+                listState.scrollToItem(1 + ayahIndex)
+            }
+        }
+        quranViewModel.consumePendingScroll()
+    }
+
+    Scaffold(
+        topBar = {
+            TopAppBar(
+                title = {
+                    Column {
+                        Text(
+                            text = surahTitle,
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.Bold,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                        if (surahArabicTitle.isNotBlank()) {
+                            Text(
+                                text = surahArabicTitle,
+                                fontSize = 13.sp,
+                                lineHeight = 18.sp,
+                                color = CleanMinPrimary,
+                                fontWeight = FontWeight.Bold,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
+                    }
+                },
+                navigationIcon = {
+                    IconButton(
+                        onClick = {
+                            quranViewModel.closeReader()
+                            onBackClick()
+                        },
+                        modifier = Modifier.testTag("reader_back_btn")
+                    ) {
+                        Icon(imageVector = Icons.Filled.ArrowBack, contentDescription = "Back")
+                    }
+                },
+                actions = {
+                    // Arabic Font Selector Button (4 options: Indo-Pak, Uthmani, Amiri, Scheherazade)
+                    Surface(
+                        shape = RoundedCornerShape(12.dp),
+                        color = CleanMinPrimaryContainer.copy(alpha = 0.6f),
+                        border = androidx.compose.foundation.BorderStroke(1.dp, CleanMinPrimary.copy(alpha = 0.3f)),
+                        modifier = Modifier
+                            .padding(end = 4.dp)
+                            .clickable { showFontSelectionDialog = true }
+                            .testTag("font_picker_quick_btn")
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 6.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Icon(
+                                imageVector = Icons.Filled.TextFields,
+                                contentDescription = "Arabic Font",
+                                tint = CleanMinPrimary,
+                                modifier = Modifier.size(16.dp)
+                            )
+                            // On phones keep only the icon so the surah name has room
+                            if (showScriptLabel) {
+                            Spacer(modifier = Modifier.width(4.dp))
+                            Text(
+                                text = when (selectedArabicFont) {
+                                    QuranArabicFont.INDO_PAK -> "IndoPak"
+                                    QuranArabicFont.UTHMANI -> "Uthmani"
+                                    QuranArabicFont.AMIRI -> "Amiri"
+                                    QuranArabicFont.SCHEHERAZADE -> "Naskh"
+                                },
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = CleanMinPrimary,
+                                maxLines = 1,
+                                softWrap = false
+                            )
+                            }
+                        }
+                    }
+
+                    // Reading Mode Toggle: Ayah List vs Mushaf Page
+                    IconButton(
+                        onClick = {
+                            // Single switch: Quran only <-> Quran with translation
+                            if (isMushafPageView) {
+                                quranViewModel.setShowTranslation(true)
+                                quranViewModel.setReadingMode(QuranReadingMode.VERSE_BY_VERSE)
+                            } else {
+                                quranViewModel.setReadingMode(QuranReadingMode.MUSHAF_PAGE)
+                            }
+                        },
+                        modifier = Modifier.testTag("reading_mode_toggle_btn")
+                    ) {
+                        Icon(
+                            imageVector = if (isMushafPageView) Icons.Filled.MenuBook else Icons.Outlined.AutoStories,
+                            contentDescription = if (isMushafPageView) "Show translation" else "Hide translation (Quran only)",
+                            tint = if (isMushafPageView) CleanMinPrimary else MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+
+                    // Reciter Selection Control
+                    IconButton(
+                        onClick = { showReciterSheet = true },
+                        modifier = Modifier.testTag("reciter_selector_btn")
+                    ) {
+                        Icon(imageVector = Icons.Filled.RecordVoiceOver, contentDescription = "Select Reciter", tint = CleanMinPrimary)
+                    }
+
+                    // Font Size & Reading Settings Dialog
+                    IconButton(
+                        onClick = { showFontDialog = true },
+                        modifier = Modifier.testTag("font_zoom_btn")
+                    ) {
+                        Icon(imageVector = Icons.Filled.FormatSize, contentDescription = "Font & Display Settings", tint = CleanMinPrimary)
+                    }
+                },
+                colors = TopAppBarDefaults.topAppBarColors(
+                    containerColor = MaterialTheme.colorScheme.surface
+                )
+            )
+        },
+        bottomBar = {
+            AudioPlayerBottomBar(
+                audioPlayer = quranViewModel.audioPlayer,
+                surahName = surahTitle,
+                reciterName = selectedReciter.name,
+                onOpenReciterSelection = { showReciterSheet = true }
+            )
+        }
+    ) { padding ->
+        Box(
+            modifier = modifier
+                .fillMaxSize()
+                .padding(padding)
+                .testTag("surah_reader_screen")
+        ) {
+            if (isLoading) {
+                Box(
+                    modifier = Modifier.fillMaxSize(),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                        CircularProgressIndicator(color = CleanMinPrimary)
+                        Spacer(modifier = Modifier.height(12.dp))
+                        Text(text = "Loading Ayahs...", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                }
+            } else if (isMushafPageView) {
+                // Dedicated Full Page Mushaf Arabic Recitation View matching the screenshot
+                MushafPageReader(
+                    ayahs = ayahs,
+                    target = currentTarget,
+                    surahTitle = surahTitle,
+                    surahArabicTitle = surahArabicTitle,
+                    arabicFont = selectedArabicFont,
+                    arabicFontSize = arabicFontSize,
+                    playbackState = playbackState,
+                    bookmarks = listOfNotNull(lastSeen),
+                    highlightedAyah = highlightedAyah,
+                    selectedLanguage = selectedLanguage,
+                    onPlayAudio = { quranViewModel.playAyahAudio(it) },
+                    onToggleBookmark = { quranViewModel.toggleBookmark(it, surahTitle) },
+                    onOpenTranslationView = {
+                        quranViewModel.setShowTranslation(true)
+                        quranViewModel.setReadingMode(QuranReadingMode.VERSE_BY_VERSE)
+                    },
+                    onChangeFont = { showFontSelectionDialog = true },
+                    listState = mushafListState
+                )
+            } else {
+                // Verse-by-Verse Reader with Translations
+                LazyColumn(
+                    state = listState,
+                    modifier = Modifier.fillMaxSize(),
+                    contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
+                    verticalArrangement = Arrangement.spacedBy(14.dp)
+                ) {
+                    // Header Banner: Surah info & Bismillah
+                    item {
+                        SurahHeaderBanner(
+                            target = currentTarget,
+                            surahTitle = surahTitle,
+                            surahArabicTitle = surahArabicTitle,
+                            arabicFont = selectedArabicFont,
+                            totalAyahs = ayahs.size
+                        )
+                    }
+
+
+                    // Ayah Items
+                    itemsIndexed(ayahs, key = { _, item -> "${item.surahNumber}_${item.numberInSurah}" }) { index, ayah ->
+                        val isPlaying = playbackState is AudioPlaybackState.Playing &&
+                                (playbackState as AudioPlaybackState.Playing).surahNumber == ayah.surahNumber &&
+                                (playbackState as AudioPlaybackState.Playing).ayahNumber == ayah.numberInSurah
+
+                        val isLoadingAudio = playbackState is AudioPlaybackState.Loading &&
+                                (playbackState as AudioPlaybackState.Loading).surahNumber == ayah.surahNumber &&
+                                (playbackState as AudioPlaybackState.Loading).ayahNumber == ayah.numberInSurah
+
+                        // Only the single newest marker counts as "Last Seen"
+                        val isBookmarked = lastSeen?.let {
+                            it.surahNumber == ayah.surahNumber && it.ayahNumber == ayah.numberInSurah
+                        } ?: false
+
+                        AyahItemCard(
+                            ayah = ayah,
+                            surahName = surahTitle,
+                            isPlaying = isPlaying,
+                            isLoadingAudio = isLoadingAudio,
+                            isBookmarked = isBookmarked,
+                            isHighlighted = highlightedAyah == (ayah.surahNumber to ayah.numberInSurah),
+                            language = selectedLanguage,
+                            arabicFont = selectedArabicFont,
+                            arabicFontSize = arabicFontSize,
+                            translationFontSize = translationFontSize,
+                            showTransliteration = showTransliteration,
+                            showTranslation = showTranslation,
+                            onPlayAudio = {
+                                quranViewModel.playAyahAudio(ayah)
+                            },
+                            onToggleBookmark = {
+                                android.widget.Toast.makeText(context, "Marked as Last Seen", android.widget.Toast.LENGTH_SHORT).show()
+                                quranViewModel.toggleBookmark(ayah, surahTitle)
+                            },
+                            onShare = {
+                                val shareIntent = Intent(Intent.ACTION_SEND).apply {
+                                    type = "text/plain"
+                                    val content = buildString {
+                                        appendLine(ayah.arabicText)
+                                        if (showTransliteration && ayah.transliteration.isNotBlank()) {
+                                            appendLine(ayah.transliteration)
+                                        }
+                                        if (showTranslation) {
+                                            appendLine("Translation: ${ayah.translationEnglish}")
+                                            appendLine("हिंदी: ${ayah.translationHindi}")
+                                            appendLine("اردو: ${ayah.translationUrdu}")
+                                        }
+                                        append("— [Surah $surahTitle, Verse ${ayah.numberInSurah}]")
+                                    }
+                                    putExtra(Intent.EXTRA_TEXT, content)
+                                }
+                                context.startActivity(Intent.createChooser(shareIntent, "Share Ayah via"))
+                            }
+                        )
+
+                        // Update reading position when scrolling
+                        DisposableEffect(index) {
+                            if (index % 5 == 0) {
+                                quranViewModel.updateReadingPosition(ayah, surahTitle, surahArabicTitle)
+                            }
+                            onDispose { }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    // 4 Arabic Font Selection Dialog
+    if (showFontSelectionDialog) {
+        ArabicFontSelectionDialog(
+            selectedFont = selectedArabicFont,
+            onFontSelected = {
+                quranViewModel.setArabicFont(it)
+                showFontSelectionDialog = false
+            },
+            onDismiss = { showFontSelectionDialog = false }
+        )
+    }
+
+    if (showFontDialog) {
+        FontSizeSettingsDialog(
+            arabicSize = arabicFontSize,
+            translationSize = translationFontSize,
+            showTransliteration = showTransliteration,
+            showTranslation = showTranslation,
+            selectedArabicFont = selectedArabicFont,
+            onArabicChange = { quranViewModel.setArabicFontSize(it) },
+            onTranslationChange = { quranViewModel.setTranslationFontSize(it) },
+            onArabicFontChange = { quranViewModel.setArabicFont(it) },
+            onToggleTransliteration = { quranViewModel.toggleTransliteration() },
+            onToggleTranslation = { quranViewModel.toggleTranslation() },
+            onDismiss = { showFontDialog = false }
+        )
+    }
+
+    if (showReciterSheet) {
+        ReciterSelectionBottomSheet(
+            selectedReciter = selectedReciter,
+            availableReciters = quranViewModel.availableReciters,
+            onSelectReciter = { quranViewModel.setReciter(it) },
+            onDismiss = { showReciterSheet = false }
+        )
+    }
+}
+
+@Composable
+private fun SurahHeaderBanner(
+    target: QuranReaderTarget?,
+    surahTitle: String,
+    surahArabicTitle: String,
+    arabicFont: QuranArabicFont,
+    totalAyahs: Int
+) {
+    Card(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(24.dp))
+            .border(1.dp, CleanMinBorder, RoundedCornerShape(24.dp)),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+        elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(20.dp),
+            horizontalAlignment = Alignment.CenterHorizontally
+        ) {
+            Text(
+                text = surahArabicTitle,
+                fontSize = 30.sp,
+                fontWeight = FontWeight.Bold,
+                fontFamily = arabicFont.getFontFamily(),
+                color = CleanMinPrimary
+            )
+            Spacer(modifier = Modifier.height(4.dp))
+            Text(
+                text = surahTitle,
+                fontSize = 18.sp,
+                fontWeight = FontWeight.Bold,
+                color = MaterialTheme.colorScheme.onSurface
+            )
+
+            if (target is QuranReaderTarget.SurahTarget) {
+                Text(
+                    text = "${target.surah.revelationType} • $totalAyahs Verses • Juz ${target.surah.startingJuz}",
+                    fontSize = 12.sp,
+                    color = CleanMinTextMuted
+                )
+            }
+
+            // Show Bismillah banner unless Surah At-Tawbah (9)
+            val isTawbah = (target as? QuranReaderTarget.SurahTarget)?.surah?.number == 9
+            if (!isTawbah) {
+                Spacer(modifier = Modifier.height(14.dp))
+                Surface(
+                    color = CleanMinSurfaceVariant,
+                    shape = RoundedCornerShape(16.dp),
+                    border = androidx.compose.foundation.BorderStroke(1.dp, CleanMinBorder)
+                ) {
+                    Text(
+                        text = bismillahFor(arabicFont),
+                        fontSize = 20.sp,
+                        fontFamily = arabicFont.getFontFamily(),
+                        fontWeight = FontWeight.Bold,
+                        color = CleanMinPrimary,
+                        textAlign = TextAlign.Center,
+                        modifier = Modifier.padding(horizontal = 20.dp, vertical = 10.dp)
+                    )
+                }
+            }
+        }
+    }
+}

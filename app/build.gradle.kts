@@ -10,11 +10,11 @@ plugins {
 }
 
 android {
-  namespace = "com.example"
+  namespace = "com.hamidiqbal.quransalah"
   compileSdk { version = release(36) { minorApiLevel = 1 } }
 
   defaultConfig {
-    applicationId = "com.aistudio.quransalah.hknp"
+    applicationId = "com.hamidiqbal.quransalah"
     minSdk = 24
     targetSdk = 36
     // CI builds count up automatically so each APK installs as an update
@@ -52,8 +52,6 @@ android {
     }
     debug {
       signingConfig = signingConfigs.getByName("debugConfig")
-      // Separate app ID so this test build installs alongside the original app instead of conflicting with it
-      applicationIdSuffix = ".preview"
     }
   }
   compileOptions {

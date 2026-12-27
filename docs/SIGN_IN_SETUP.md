@@ -3,7 +3,7 @@
 The app's sign-in uses **Firebase Authentication** and stores profiles/roles in **Cloud Firestore**.
 The code is ready; these one-time steps connect it to your own Firebase project.
 
-Package name of the test builds: `com.aistudio.quransalah.hknp.preview`
+Package name of the test builds: `com.hamidiqbal.quransalah`
 
 Signing-key fingerprints (permanent preview key, see `PREVIEW_KEYSTORE_B64`):
 
@@ -20,7 +20,7 @@ Settings → Secrets and variables → Actions → New repository secret
 ## 2. Firebase project
 1. Go to https://console.firebase.google.com → **Add project** (e.g. "Quran Salah"). Analytics optional.
 2. **Add app → Android**
-   - Package name: `com.aistudio.quransalah.hknp.preview`
+   - Package name: `com.hamidiqbal.quransalah`
    - Add **both** SHA-1 and SHA-256 above (Project settings → Your apps → Add fingerprint).
 3. **Build → Authentication → Get started → Sign-in method**
    - Enable **Google** (choose a support email).

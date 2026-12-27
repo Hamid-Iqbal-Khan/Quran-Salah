@@ -44,8 +44,8 @@
             android:name=".data.salah.PrayerAlarmReceiver"
             android:exported="false">
             <intent-filter>
-                <action android:name="com.example.data.salah.ACTION_PRAYER_ALARM" />
-                <action android:name="com.example.data.salah.ACTION_MIDNIGHT_REFRESH" />
+                <action android:name="com.hamidiqbal.quransalah.data.salah.ACTION_PRAYER_ALARM" />
+                <action android:name="com.hamidiqbal.quransalah.data.salah.ACTION_MIDNIGHT_REFRESH" />
             </intent-filter>
         </receiver>
 
