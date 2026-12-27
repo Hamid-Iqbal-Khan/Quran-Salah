@@ -145,7 +145,8 @@ fun StoreEditorDialog(initial: ShopOutlet?, salahViewModel: SalahViewModel?, onD
     var confirmDelete by remember { mutableStateOf(false) }
     val detecting by (salahViewModel?.isDetectingLocation ?: remember { kotlinx.coroutines.flow.MutableStateFlow(false) }).collectAsState()
 
-    Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false, dismissOnClickOutside = false)) {
+    Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false, dismissOnClickOutside = false)) {
+        com.hamidiqbal.quransalah.ui.components.LightSystemBarsInDialog()
         Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
             Column(
                 Modifier
@@ -181,7 +182,7 @@ fun StoreEditorDialog(initial: ShopOutlet?, salahViewModel: SalahViewModel?, onD
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone),
                         shape = RoundedCornerShape(12.dp), modifier = Modifier.fillMaxWidth()
                     )
-                    OutlinedTextField(hours, { hours = it.take(80) }, label = { Text("Opening hours (e.g. 10 am – 9 pm, Fri closed 1–2:30)") }, singleLine = true, shape = RoundedCornerShape(12.dp), modifier = Modifier.fillMaxWidth())
+                    OutlinedTextField(hours, { hours = it.take(80) }, label = { Text("Opening hours") }, placeholder = { Text("e.g. 10 am – 9 pm, Fri closed 1–2:30") }, singleLine = true, shape = RoundedCornerShape(12.dp), modifier = Modifier.fillMaxWidth())
 
                     Text("Location *", fontWeight = FontWeight.Bold, fontSize = 14.sp)
                     Surface(color = CleanMinSurfaceVariant, shape = RoundedCornerShape(12.dp), modifier = Modifier.fillMaxWidth()) {

@@ -75,12 +75,21 @@ fun AddMosqueDialog(
 
     Dialog(
         onDismissRequest = onDismiss,
-        properties = DialogProperties(usePlatformDefaultWidth = false)
+        properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)
     ) {
+        com.hamidiqbal.quransalah.ui.components.LightSystemBarsInDialog()
+      Box(
+          Modifier
+              .fillMaxSize()
+              .windowInsetsPadding(WindowInsets.safeDrawing)
+              .padding(vertical = 12.dp),
+          contentAlignment = Alignment.Center
+      ) {
         Surface(
             modifier = Modifier
                 .fillMaxWidth(0.94f)
-                .fillMaxHeight(0.92f),
+                .widthIn(max = 560.dp)
+                .fillMaxHeight(),
             shape = RoundedCornerShape(24.dp),
             color = MaterialTheme.colorScheme.surface
         ) {
@@ -282,6 +291,7 @@ fun AddMosqueDialog(
                 }
             }
         }
+      }
     }
 }
 

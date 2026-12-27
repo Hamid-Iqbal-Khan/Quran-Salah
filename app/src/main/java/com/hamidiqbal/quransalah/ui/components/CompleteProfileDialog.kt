@@ -92,8 +92,16 @@ fun CompleteProfileDialog(profileViewModel: ProfileViewModel, salahViewModel: Sa
 
     Dialog(
         onDismissRequest = {},
-        properties = DialogProperties(usePlatformDefaultWidth = false, dismissOnClickOutside = false, dismissOnBackPress = false)
+        properties = DialogProperties(usePlatformDefaultWidth = false, dismissOnClickOutside = false, dismissOnBackPress = false, decorFitsSystemWindows = false)
     ) {
+        com.hamidiqbal.quransalah.ui.components.LightSystemBarsInDialog()
+      Box(
+          Modifier
+              .fillMaxSize()
+              .windowInsetsPadding(WindowInsets.safeDrawing)
+              .padding(vertical = 12.dp),
+          contentAlignment = Alignment.Center
+      ) {
         Surface(
             modifier = Modifier
                 .fillMaxWidth(0.94f)
@@ -216,6 +224,7 @@ fun CompleteProfileDialog(profileViewModel: ProfileViewModel, salahViewModel: Sa
                 ) { Text("Later", color = CleanMinTextSecondary) }
             }
         }
+      }
     }
 }
 
