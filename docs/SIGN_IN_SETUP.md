@@ -65,3 +65,18 @@ Nothing in the app mentions Admin to ordinary users. After you sign in with an a
 Publish the updated `firestore.rules` (it now covers `shop_products` and `shop_media`), otherwise
 saving products will be refused.
 
+## Google Drive backup (users' own Drive)
+
+Personal data (Quran Last Seen, bookmarks, favourites, prayer tracker, Hadith progress, reminder
+settings, cart) is backed up to each user's **own Google Drive**, in the hidden app-data folder that only
+this app can see (scope `drive.appdata`). It is not stored in the app's Firebase. Orders are the only
+shopping data stored in Firebase (`orders` collection).
+
+One-time setup (free):
+1. Open https://console.cloud.google.com/apis/library/drive.googleapis.com and select the project
+   **quran-salah-a73bd** → **Enable**.
+2. Open https://console.cloud.google.com/auth/audience (Google Auth Platform → Audience) for the same project.
+   If **Publishing status** is "Testing", tap **Publish app** → Confirm, so every user (not only test users)
+   can allow Drive backup. The drive.appdata permission does not need Google verification.
+3. Publish the updated `firestore.rules` (adds `orders`).
+

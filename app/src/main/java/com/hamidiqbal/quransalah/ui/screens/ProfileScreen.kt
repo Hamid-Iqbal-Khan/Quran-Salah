@@ -132,6 +132,11 @@ fun ProfileScreen(
                 AccountCard(profileViewModel = profileViewModel)
             }
 
+            // Personal data backup to the user's own Google Drive (signed-in users)
+            if (isFirebaseAuthenticated) {
+                item { com.hamidiqbal.quransalah.ui.components.DriveBackupCard() }
+            }
+
             // 2. Salah Calendar & Daily Prayer Tracker
             item {
                 SalahCalendarSection(
@@ -837,7 +842,8 @@ private fun AdminToolsCard(pendingMosques: Int, onOpenShop: () -> Unit) {
                 Text("Admin tools", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = Color(0xFF1E3A8A))
             }
             Spacer(Modifier.height(10.dp))
-            AdminToolRow(Icons.Filled.Storefront, "Shop products", "Add items with price, photos, video & store link; edit, hide or delete", onOpenShop)
+            AdminToolRow(Icons.Filled.Storefront, "Shop products & stores", "Add items with price, photos, video & store link; edit, hide or delete", onOpenShop)
+            AdminToolRow(Icons.Filled.ReceiptLong, "Orders", "Open Shop → 🧾 to see new orders, call customers and update status", onOpenShop)
             AdminToolRow(
                 Icons.Filled.Mosque,
                 "Mosques to review",

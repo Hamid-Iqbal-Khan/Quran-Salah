@@ -90,6 +90,8 @@ fun HadithLibraryScreen(
 @Composable
 private fun LibraryHome(viewModel: HadithLibraryViewModel, prayerTimes: DailyPrayerTimes?) {
     val states by viewModel.downloadStates.collectAsState()
+    val lastRead by viewModel.continueReading.collectAsState()
+    val lastReadNow = lastRead
     var bookToRemove by remember { mutableStateOf<HadithCollection?>(null) }
 
     LazyColumn(
@@ -121,6 +123,42 @@ private fun LibraryHome(viewModel: HadithLibraryViewModel, prayerTimes: DailyPra
                     Icon(Icons.Filled.Search, contentDescription = null, tint = CleanMinPrimary)
                     Spacer(Modifier.width(12.dp))
                     Text("Search in Hadith books", color = CleanMinTextSecondary, fontSize = 15.sp)
+                }
+            }
+        }
+
+        // Continue where the reader stopped
+        if (lastReadNow != null) {
+            item {
+                val ready = states[lastReadNow.collection] is BookDownloadState.Ready
+                Card(
+                    modifier = Modifier
+                        .padding(horizontal = 16.dp)
+                        .padding(bottom = 10.dp)
+                        .fillMaxWidth()
+                        .clickable { viewModel.resumeReading() },
+                    shape = RoundedCornerShape(16.dp),
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                    elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
+                ) {
+                    Row(Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Icon(Icons.Filled.Bookmark, contentDescription = null, tint = CleanMinPrimary)
+                        Spacer(Modifier.width(12.dp))
+                        Column(Modifier.weight(1f)) {
+                            Text("Continue reading", fontSize = 12.sp, color = CleanMinTextSecondary, fontWeight = FontWeight.SemiBold)
+                            Text(
+                                "${lastReadNow.collection.shortName} • ${lastReadNow.section.name.ifBlank { "Chapter ${lastReadNow.section.number}" }}",
+                                fontWeight = FontWeight.Bold,
+                                color = CleanMinPrimary,
+                                maxLines = 1,
+                                overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
+                            )
+                            if (!ready) {
+                                Text("Tap to download the book again and continue", fontSize = 11.sp, color = CleanMinTextMuted)
+                            }
+                        }
+                        Icon(Icons.Filled.ChevronRight, contentDescription = null, tint = CleanMinPrimary)
+                    }
                 }
             }
         }

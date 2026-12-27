@@ -31,6 +31,9 @@ sealed class HadithLibraryPage {
     object Search : HadithLibraryPage()
 }
 
+/** Where the reader stopped in the Hadith books (saved on the phone, backed up to the user's Google Drive). */
+data class HadithContinue(val collection: HadithCollection, val section: HadithSection)
+
 class HadithLibraryViewModel(
     private val library: HadithLibrary,
     private val prefs: SharedPreferences? = null
@@ -117,7 +120,42 @@ class HadithLibraryViewModel(
         }
     }
 
+    private val _continueReading = MutableStateFlow(loadContinue())
+    val continueReading: StateFlow<HadithContinue?> = _continueReading.asStateFlow()
+
+    private fun loadContinue(): HadithContinue? {
+        val p = prefs ?: return null
+        val c = HadithCollection.values().firstOrNull { it.key == p.getString(KEY_LAST_BOOK, null) } ?: return null
+        val n = p.getInt(KEY_LAST_SECTION, -1).takeIf { it >= 0 } ?: return null
+        return HadithContinue(
+            c,
+            HadithSection(
+                number = n,
+                name = p.getString(KEY_LAST_SECTION_NAME, "").orEmpty(),
+                firstHadith = p.getInt(KEY_LAST_FIRST, 0),
+                lastHadith = p.getInt(KEY_LAST_LAST, 0),
+                count = p.getInt(KEY_LAST_COUNT, 0)
+            )
+        )
+    }
+
+    /** Opens the chapter the reader was on; downloads the book first if it isn't on this phone (e.g. after reinstall). */
+    fun resumeReading() {
+        val last = _continueReading.value ?: return
+        if (_downloadStates.value[last.collection] is BookDownloadState.Ready) openChapter(last.collection, last.section)
+        else download(last.collection)
+    }
+
     fun openChapter(c: HadithCollection, section: HadithSection) {
+        prefs?.edit()
+            ?.putString(KEY_LAST_BOOK, c.key)
+            ?.putInt(KEY_LAST_SECTION, section.number)
+            ?.putString(KEY_LAST_SECTION_NAME, section.name)
+            ?.putInt(KEY_LAST_FIRST, section.firstHadith)
+            ?.putInt(KEY_LAST_LAST, section.lastHadith)
+            ?.putInt(KEY_LAST_COUNT, section.count)
+            ?.apply()
+        _continueReading.value = HadithContinue(c, section)
         _page.value = HadithLibraryPage.Chapter(c, section)
         _chapterHadiths.value = emptyList()
         viewModelScope.launch {
@@ -175,5 +213,11 @@ class HadithLibraryViewModel(
     private companion object {
         const val KEY_SHOW_EN = "hadith_show_english"
         const val KEY_SHOW_UR = "hadith_show_urdu"
+        const val KEY_LAST_BOOK = "last_book"
+        const val KEY_LAST_SECTION = "last_section"
+        const val KEY_LAST_SECTION_NAME = "last_section_name"
+        const val KEY_LAST_FIRST = "last_first"
+        const val KEY_LAST_LAST = "last_last"
+        const val KEY_LAST_COUNT = "last_count"
     }
 }

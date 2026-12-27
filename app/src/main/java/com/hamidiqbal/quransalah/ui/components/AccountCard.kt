@@ -129,7 +129,7 @@ private fun SignedInAccount(
         Icon(Icons.Filled.CloudDone, contentDescription = null, tint = Color(0xFF16A34A), modifier = Modifier.size(16.dp))
         Spacer(modifier = Modifier.width(8.dp))
         Text(
-            text = "Last Seen, favourites & prayer tracker are backed up",
+            text = "Signed in • your progress backs up to your own Google Drive",
             fontSize = 12.sp,
             color = Color(0xFF166534),
             modifier = Modifier.weight(1f)

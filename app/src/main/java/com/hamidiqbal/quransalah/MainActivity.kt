@@ -76,6 +76,7 @@ class MainActivity : ComponentActivity() {
         com.hamidiqbal.quransalah.data.quran.IndoPakQuranText.load(applicationContext)
         com.hamidiqbal.quransalah.data.shop.ShopCart.init(applicationContext)
         com.hamidiqbal.quransalah.data.shop.ShopStore.init(applicationContext)
+        com.hamidiqbal.quransalah.data.shop.OrderStore.init(applicationContext)
         enableEdgeToEdge(
             statusBarStyle = SystemBarStyle.light(
                 android.graphics.Color.TRANSPARENT,
@@ -110,7 +111,8 @@ class MainActivity : ComponentActivity() {
             bookmarkDao = database.bookmarkDao(),
             lastReadDao = database.lastReadDao(),
             readingHistoryDao = database.readingHistoryDao(),
-            firestoreService = firestoreService
+            // Reading progress is NOT stored in the app's Firebase; it's backed up to the user's own Google Drive
+            firestoreService = null
         )
         val mosqueRepository = MosqueRepository(
             mosqueDao = database.mosqueDao(),
@@ -225,6 +227,10 @@ class MainActivity : ComponentActivity() {
                         ) {
                             salahViewModel.detectDeviceLocation()
                         }
+                        // Leaving the app: quiet backup of personal data to the user's own Google Drive
+                        if (event == androidx.lifecycle.Lifecycle.Event.ON_STOP) {
+                            com.hamidiqbal.quransalah.data.backup.DriveBackup.autoBackup(applicationContext)
+                        }
                     }
                     lifecycleOwner.lifecycle.addObserver(observer)
                     onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
@@ -257,6 +263,7 @@ class MainActivity : ComponentActivity() {
                 // Keep QuranViewModel synced with current user's ID for Firestore bookmark & reading persistence
                 LaunchedEffect(currentUserId) {
                     quranViewModel.setCurrentUserId(currentUserId)
+                    com.hamidiqbal.quransalah.data.backup.DriveBackup.setUser(applicationContext, currentUserId)
                 }
 
                 var currentDestination by remember {
@@ -298,6 +305,18 @@ class MainActivity : ComponentActivity() {
                     com.hamidiqbal.quransalah.ui.components.CompleteProfileDialog(
                         profileViewModel = profileViewModel,
                         salahViewModel = salahViewModel
+                    )
+                }
+
+                // Once per sign-in on this phone: offer to restore from (or start backing up to) Google Drive
+                val uidForRestore = currentUserId
+                var restoreDismissed by remember(uidForRestore) { mutableStateOf(false) }
+                if (uidForRestore != null && !needsProfile && !restoreDismissed &&
+                    !com.hamidiqbal.quransalah.data.backup.DriveBackup.wasRestoreOffered(applicationContext, uidForRestore)
+                ) {
+                    com.hamidiqbal.quransalah.ui.components.RestorePromptDialog(
+                        uid = uidForRestore,
+                        onDone = { restoreDismissed = true }
                     )
                 }
 
@@ -423,7 +442,16 @@ class MainActivity : ComponentActivity() {
                                                         )
                                                         NavigationDestination.SHOP -> com.hamidiqbal.quransalah.ui.screens.ShopScreen(
                                                             isAdmin = profileViewModel.currentUserRole.collectAsState().value == com.hamidiqbal.quransalah.data.model.UserRole.ADMIN,
-                                                            salahViewModel = salahViewModel
+                                                            salahViewModel = salahViewModel,
+                                                            customer = currentUserId?.let { uid ->
+                                                                com.hamidiqbal.quransalah.ui.components.ShopCustomer(
+                                                                    uid = uid,
+                                                                    name = signedInName,
+                                                                    email = signedInEmail,
+                                                                    phone = signedInPhone,
+                                                                    city = profileViewModel.userCity.collectAsState().value
+                                                                )
+                                                            }
                                                         )
                                                         NavigationDestination.PROFILE -> ProfileScreen(
                                                             onBack = { currentDestination = NavigationDestination.HOME },

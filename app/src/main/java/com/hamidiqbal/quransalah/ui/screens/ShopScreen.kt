@@ -54,6 +54,11 @@ import com.hamidiqbal.quransalah.ui.components.OutletCard
 import com.hamidiqbal.quransalah.ui.components.StoreEditorDialog
 import com.hamidiqbal.quransalah.ui.components.formatKm
 import com.hamidiqbal.quransalah.ui.viewmodel.SalahViewModel
+import com.hamidiqbal.quransalah.ui.components.ShopCustomer
+import com.hamidiqbal.quransalah.ui.components.CheckoutDialog
+import com.hamidiqbal.quransalah.ui.components.OrdersDialog
+import com.hamidiqbal.quransalah.ui.components.OrderPlacedDialog
+import com.hamidiqbal.quransalah.data.shop.ShopOrder
 import com.hamidiqbal.quransalah.ui.theme.*
 import java.text.NumberFormat
 import java.util.Locale
@@ -71,7 +76,13 @@ fun formatRupees(amount: Int): String =
  * add / edit / hide / delete products with photos, video and store links.
  */
 @Composable
-fun ShopScreen(modifier: Modifier = Modifier, isAdmin: Boolean = false, salahViewModel: SalahViewModel? = null) {
+fun ShopScreen(
+    modifier: Modifier = Modifier,
+    isAdmin: Boolean = false,
+    salahViewModel: SalahViewModel? = null,
+    /** Signed-in shopper, or null when signed out (ordering needs sign-in). */
+    customer: ShopCustomer? = null
+) {
     val cart by ShopCart.items.collectAsState()
     val products by ShopStore.products.collectAsState()
     val outlets by ShopStore.outlets.collectAsState()
@@ -90,6 +101,10 @@ fun ShopScreen(modifier: Modifier = Modifier, isAdmin: Boolean = false, salahVie
         .sortedBy { it.second ?: Double.MAX_VALUE }
 
     var openOutletId by rememberSaveable { mutableStateOf<String?>(null) }
+    var showOrders by remember { mutableStateOf(false) }
+    var showCheckout by remember { mutableStateOf(false) }
+    var placedOrder by remember { mutableStateOf<ShopOrder?>(null) }
+    var checkoutBlock by remember { mutableStateOf<String?>(null) }
     var editingOutlet by remember { mutableStateOf<ShopOutlet?>(null) }
     var addingOutlet by remember { mutableStateOf(false) }
 
@@ -123,6 +138,7 @@ fun ShopScreen(modifier: Modifier = Modifier, isAdmin: Boolean = false, salahVie
             )
         } else if (catId == null) {
             ShopHome(
+                onOrders = if (customer != null || isAdmin) ({ showOrders = true }) else null,
                 products = products,
                 nearbyOutlets = nearbyOutlets,
                 onOutlet = { openOutletId = it.id },
@@ -206,8 +222,57 @@ fun ShopScreen(modifier: Modifier = Modifier, isAdmin: Boolean = false, salahVie
         CartDialog(
             lines = ShopCart.lines(cart),
             onDismiss = { showCart = false },
-            onProduct = { openProductId = it.id }
+            onProduct = { openProductId = it.id },
+            onCheckout = {
+                val lines = ShopCart.lines(cart)
+                checkoutBlock = when {
+                    customer == null -> "Please sign in first (Profile → Continue with Google) so we can send you order updates."
+                    lines.any { !it.product.fromCloud } -> "Sample items can't be ordered. Remove them from your cart — real products are coming soon."
+                    lines.any { !it.product.inStock } -> "Some items in your cart are out of stock. Please remove them."
+                    else -> null
+                }
+                if (checkoutBlock == null) showCheckout = true
+            }
         )
+    }
+
+    checkoutBlock?.let { msg ->
+        AlertDialog(
+            onDismissRequest = { checkoutBlock = null },
+            icon = { Icon(Icons.Filled.Info, contentDescription = null, tint = CleanMinPrimary) },
+            title = { Text("Can't place the order yet") },
+            text = { Text(msg) },
+            confirmButton = { TextButton(onClick = { checkoutBlock = null }) { Text("OK") } }
+        )
+    }
+
+    if (showCheckout && customer != null) {
+        CheckoutDialog(
+            lines = ShopCart.lines(cart),
+            customer = customer,
+            outlets = nearbyOutlets,
+            onDismiss = { showCheckout = false },
+            onPlaced = { order ->
+                showCheckout = false
+                showCart = false
+                placedOrder = order
+            }
+        )
+    }
+
+    placedOrder?.let { o ->
+        OrderPlacedDialog(
+            order = o,
+            onDismiss = { placedOrder = null },
+            onViewOrders = {
+                placedOrder = null
+                showOrders = true
+            }
+        )
+    }
+
+    if (showOrders) {
+        OrdersDialog(isAdmin = isAdmin, uid = customer?.uid, onDismiss = { showOrders = false })
     }
 }
 
@@ -215,6 +280,7 @@ fun ShopScreen(modifier: Modifier = Modifier, isAdmin: Boolean = false, salahVie
 
 @Composable
 private fun ShopHome(
+    onOrders: (() -> Unit)?,
     products: List<ShopProduct>,
     nearbyOutlets: List<Pair<ShopOutlet, Double?>>,
     onOutlet: (ShopOutlet) -> Unit,
@@ -237,7 +303,7 @@ private fun ShopHome(
         modifier = Modifier.fillMaxSize()
     ) {
         item(span = { GridItemSpan(maxLineSpan) }) {
-            ShopTopBar(title = "Shop", subtitle = "Islamic essentials", cartCount = cartCount, onCart = onCart)
+            ShopTopBar(title = "Shop", subtitle = "Islamic essentials", cartCount = cartCount, onCart = onCart, onOrders = onOrders, ordersLabel = if (isAdmin) "Orders" else "My orders")
         }
         if (isAdmin) {
             item(span = { GridItemSpan(maxLineSpan) }) { AdminStrip(usingSamples) }
@@ -381,7 +447,9 @@ private fun ShopTopBar(
     subtitle: String?,
     cartCount: Int,
     onCart: () -> Unit,
-    onBack: (() -> Unit)? = null
+    onBack: (() -> Unit)? = null,
+    onOrders: (() -> Unit)? = null,
+    ordersLabel: String = "My orders"
 ) {
     Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
         if (onBack != null) {
@@ -393,6 +461,18 @@ private fun ShopTopBar(
             if (subtitle != null) {
                 Text(subtitle, fontSize = 13.sp, color = CleanMinTextSecondary, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
+        }
+        if (onOrders != null) {
+            IconButton(
+                onClick = onOrders,
+                modifier = Modifier
+                    .size(44.dp)
+                    .clip(CircleShape)
+                    .background(CleanMinSurfaceVariant)
+            ) {
+                Icon(Icons.Filled.ReceiptLong, contentDescription = ordersLabel, tint = CleanMinPrimary)
+            }
+            Spacer(Modifier.width(8.dp))
         }
         BadgedBox(badge = {
             if (cartCount > 0) Badge(containerColor = OfferRed) { Text("$cartCount") }
@@ -923,8 +1003,7 @@ private fun QuantityStepper(qty: Int, onChange: (Int) -> Unit) {
 // ---------------------------------------------------------------- Cart
 
 @Composable
-private fun CartDialog(lines: List<CartLine>, onDismiss: () -> Unit, onProduct: (ShopProduct) -> Unit) {
-    var showOrderInfo by remember { mutableStateOf(false) }
+private fun CartDialog(lines: List<CartLine>, onDismiss: () -> Unit, onProduct: (ShopProduct) -> Unit, onCheckout: () -> Unit) {
     val subtotal = lines.sumOf { it.total }
     val savings = lines.sumOf { if (it.product.isOnOffer) (it.product.mrp - it.product.price) * it.quantity else 0 }
 
@@ -1008,7 +1087,7 @@ private fun CartDialog(lines: List<CartLine>, onDismiss: () -> Unit, onProduct: 
                             }
                             Spacer(Modifier.height(10.dp))
                             Button(
-                                onClick = { showOrderInfo = true },
+                                onClick = onCheckout,
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .height(50.dp),
@@ -1022,15 +1101,6 @@ private fun CartDialog(lines: List<CartLine>, onDismiss: () -> Unit, onProduct: 
         }
     }
 
-    if (showOrderInfo) {
-        AlertDialog(
-            onDismissRequest = { showOrderInfo = false },
-            icon = { Icon(Icons.Filled.Storefront, contentDescription = null, tint = CleanMinPrimary) },
-            title = { Text("Ordering opens soon") },
-            text = { Text("The shop is in preview. Your cart is saved on this phone, and you'll be able to place the order once the shop opens, in shā' Allāh.") },
-            confirmButton = { TextButton(onClick = { showOrderInfo = false }) { Text("OK") } }
-        )
-    }
 }
 
 // ---------------------------------------------------------------- Shared bits
