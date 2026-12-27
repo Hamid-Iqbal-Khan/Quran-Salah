@@ -13,3 +13,7 @@ In the app: **Profile → About this app → Sources & Credits**.
 | Prayer times | Calculated on device: Fajr & Isha 18°, Asr Hanafi (double shadow). A mosque's own jamaat times (added by users, approved by an Admin) take priority |
 | Qibla | Great-circle bearing to the Kaaba (21.4225° N, 39.8262° E) from the device's GPS location |
 | Nearby mosques | © OpenStreetMap contributors (ODbL), via the Overpass API; directions via Google Maps |
+
+## Shop (preview)
+
+The Shop tab uses sample items, prices and photos. Photos are free-licence images from Unsplash (https://unsplash.com/license), loaded from the internet. Replace the items in `app/src/main/java/com/example/data/shop/ShopCatalog.kt` with your own products and photos before selling.

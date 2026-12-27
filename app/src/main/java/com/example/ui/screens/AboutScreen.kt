@@ -88,6 +88,12 @@ private val SOURCES = listOf(
         "Nearby mosques & maps",
         "Mosque locations © OpenStreetMap contributors (Open Database License), via the Overpass API. " +
             "Directions open in Google Maps."
+    ),
+    SourceCredit(
+        Icons.Filled.ShoppingBag,
+        "Shop photos",
+        "Sample product photos are free-licence images from Unsplash (unsplash.com/license), " +
+            "used as placeholders until the shop's own product photos are added."
     )
 )
 

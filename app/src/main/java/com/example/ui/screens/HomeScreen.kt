@@ -49,6 +49,9 @@ fun HomeScreen(
     onNavigateToSalah: () -> Unit,
     onNavigateToQibla: () -> Unit = {},
     onNavigateToHadith: () -> Unit = {},
+    onNavigateToProfile: () -> Unit = {},
+    /** First letter of the signed-in user's name, or null when signed out. */
+    profileInitial: String? = null,
     onNavigateToBookmarks: () -> Unit,
     onOpenSurah: (Int, Int) -> Unit,
     modifier: Modifier = Modifier
@@ -163,6 +166,28 @@ fun HomeScreen(
                                 contentDescription = "Qibla Direction (Holy Kaaba)",
                                 modifier = Modifier.size(26.dp)
                             )
+                        }
+
+                        // Profile (moved here from the bottom bar)
+                        IconButton(
+                            onClick = onNavigateToProfile,
+                            modifier = Modifier
+                                .size(44.dp)
+                                .clip(CircleShape)
+                                .background(if (profileInitial != null) CleanMinPrimary else CleanMinSurfaceVariant)
+                                .border(1.dp, CleanMinBorder, CircleShape)
+                                .testTag("home_profile_button")
+                        ) {
+                            if (profileInitial != null) {
+                                Text(profileInitial, color = Color.White, fontWeight = FontWeight.Bold, fontSize = 18.sp)
+                            } else {
+                                Icon(
+                                    imageVector = Icons.Filled.Person,
+                                    contentDescription = "Profile",
+                                    tint = CleanMinPrimary,
+                                    modifier = Modifier.size(24.dp)
+                                )
+                            }
                         }
                     }
                 }

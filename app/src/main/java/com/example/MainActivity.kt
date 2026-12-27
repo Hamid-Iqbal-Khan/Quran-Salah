@@ -53,13 +53,16 @@ import com.example.ui.viewmodel.SalahViewModel
 enum class NavigationDestination(
     val title: String,
     val selectedIcon: ImageVector,
-    val unselectedIcon: ImageVector
+    val unselectedIcon: ImageVector,
+    /** Profile is opened from the top-right of Home, not from the bottom bar. */
+    val inNavBar: Boolean = true
 ) {
     HOME("Home", Icons.Filled.Home, Icons.Outlined.Home),
     QURAN("Quran", Icons.Filled.MenuBook, Icons.Outlined.MenuBook),
     SALAH("Salah", Icons.Filled.AccessTime, Icons.Outlined.AccessTime),
     HADITH("Hadith", Icons.Filled.FormatQuote, Icons.Outlined.FormatQuote),
-    PROFILE("Profile", Icons.Filled.Person, Icons.Outlined.Person)
+    SHOP("Shop", Icons.Filled.ShoppingBag, Icons.Outlined.ShoppingBag),
+    PROFILE("Profile", Icons.Filled.Person, Icons.Outlined.Person, inNavBar = false)
 }
 
 class MainActivity : ComponentActivity() {
@@ -71,6 +74,7 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         // Load the Indo-Pak Quran text in the background for the reader
         com.example.data.quran.IndoPakQuranText.load(applicationContext)
+        com.example.data.shop.ShopCart.init(applicationContext)
         enableEdgeToEdge(
             statusBarStyle = SystemBarStyle.light(
                 android.graphics.Color.TRANSPARENT,
@@ -279,6 +283,10 @@ class MainActivity : ComponentActivity() {
                     BackHandler {
                         quranViewModel.closeReader()
                     }
+                } else if (currentDestination == NavigationDestination.PROFILE) {
+                    BackHandler {
+                        currentDestination = NavigationDestination.HOME
+                    }
                 }
 
                 val showNavigation = currentTarget == null && !isShowingQiblaScreen
@@ -368,6 +376,8 @@ class MainActivity : ComponentActivity() {
                                                             onNavigateToSalah = { currentDestination = NavigationDestination.SALAH },
                                                             onNavigateToQibla = { isShowingQiblaScreen = true },
                                                             onNavigateToHadith = { currentDestination = NavigationDestination.HADITH },
+                                                            onNavigateToProfile = { currentDestination = NavigationDestination.PROFILE },
+                                                            profileInitial = signedInName.trim().takeIf { currentUserId != null && it.isNotBlank() }?.first()?.uppercaseChar()?.toString(),
                                                             // Bookmark icon on Home jumps straight to the Last Seen ayah
                                                             onNavigateToBookmarks = {
                                                                 val lastSeen = quranViewModel.lastSeen.value
@@ -401,7 +411,9 @@ class MainActivity : ComponentActivity() {
                                                             profileViewModel = profileViewModel,
                                                             onNavigateToQibla = { isShowingQiblaScreen = true }
                                                         )
+                                                        NavigationDestination.SHOP -> com.example.ui.screens.ShopScreen()
                                                         NavigationDestination.PROFILE -> ProfileScreen(
+                                                            onBack = { currentDestination = NavigationDestination.HOME },
                                                             profileViewModel = profileViewModel,
                                                             mosqueViewModel = mosqueViewModel,
                                                             quranViewModel = quranViewModel,
@@ -468,7 +480,7 @@ private fun AppBottomNavigation(
             containerColor = MaterialTheme.colorScheme.surface,
             tonalElevation = 0.dp
         ) {
-            NavigationDestination.values().forEach { destination ->
+            NavigationDestination.values().filter { it.inNavBar }.forEach { destination ->
                 val isSelected = currentDestination == destination
                 NavigationBarItem(
                     selected = isSelected,
@@ -513,7 +525,7 @@ private fun AppNavigationRail(
         modifier = Modifier.fillMaxHeight()
     ) {
         Spacer(modifier = Modifier.weight(1f))
-        NavigationDestination.values().forEach { destination ->
+        NavigationDestination.values().filter { it.inNavBar }.forEach { destination ->
             val isSelected = currentDestination == destination
             NavigationRailItem(
                 selected = isSelected,

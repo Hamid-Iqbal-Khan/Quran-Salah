@@ -12,6 +12,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material.icons.outlined.*
 import androidx.compose.material3.*
@@ -47,7 +48,8 @@ fun ProfileScreen(
     mosqueViewModel: MosqueViewModel,
     quranViewModel: QuranViewModel,
     salahViewModel: SalahViewModel? = null,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    onBack: (() -> Unit)? = null
 ) {
     val currentUserRole by profileViewModel.currentUserRole.collectAsState()
     val userName by profileViewModel.userName.collectAsState()
@@ -112,6 +114,18 @@ fun ProfileScreen(
             contentPadding = PaddingValues(horizontal = 16.dp, vertical = 14.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
+            // Title row with a way back to Home (Profile is opened from Home's top-right)
+            if (onBack != null) {
+                item {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        IconButton(onClick = onBack) {
+                            Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
+                        }
+                        Text("Profile", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
+                    }
+                }
+            }
+
             // 1. Account: sign in (Google / phone) or signed-in account with its role
             item {
                 AccountCard(profileViewModel = profileViewModel)

@@ -1,0 +1,731 @@
+@file:OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
+
+package com.example.ui.screens
+
+import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.GridItemSpan
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.*
+import androidx.compose.material.icons.outlined.ShoppingCart
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextDecoration
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
+import coil.compose.AsyncImage
+import coil.request.ImageRequest
+import com.example.data.shop.CartLine
+import com.example.data.shop.ShopCart
+import com.example.data.shop.ShopCatalog
+import com.example.data.shop.ShopCategory
+import com.example.data.shop.ShopProduct
+import com.example.ui.theme.*
+import java.text.NumberFormat
+import java.util.Locale
+
+private const val OFFERS_ID = "offers"
+private val OfferRed = Color(0xFFB91C1C)
+private val Gold = Color(0xFFB45309)
+
+fun formatRupees(amount: Int): String =
+    "₹" + NumberFormat.getIntegerInstance(Locale("en", "IN")).format(amount)
+
+/** Shop tab: offers, categories → kinds of item → product → cart. */
+@Composable
+fun ShopScreen(modifier: Modifier = Modifier) {
+    val cart by ShopCart.items.collectAsState()
+    val cartCount = cart.values.sum()
+
+    var openCategoryId by rememberSaveable { mutableStateOf<String?>(null) }
+    var openProductId by rememberSaveable { mutableStateOf<String?>(null) }
+    var showCart by rememberSaveable { mutableStateOf(false) }
+
+    if (openCategoryId != null && openProductId == null && !showCart) {
+        BackHandler { openCategoryId = null }
+    }
+
+    Box(modifier.fillMaxSize()) {
+        val catId = openCategoryId
+        if (catId == null) {
+            ShopHome(
+                cartCount = cartCount,
+                onCart = { showCart = true },
+                onCategory = { openCategoryId = it },
+                onProduct = { openProductId = it.id }
+            )
+        } else {
+            CategoryPage(
+                categoryId = catId,
+                cartCount = cartCount,
+                onBack = { openCategoryId = null },
+                onCart = { showCart = true },
+                onProduct = { openProductId = it.id }
+            )
+        }
+    }
+
+    openProductId?.let { id ->
+        ShopCatalog.product(id)?.let { p ->
+            ProductDialog(
+                product = p,
+                onDismiss = { openProductId = null },
+                onGoToCart = {
+                    openProductId = null
+                    showCart = true
+                }
+            )
+        }
+    }
+
+    if (showCart) {
+        CartDialog(
+            lines = ShopCart.lines(cart),
+            onDismiss = { showCart = false },
+            onProduct = { openProductId = it.id }
+        )
+    }
+}
+
+// ---------------------------------------------------------------- Shop home
+
+@Composable
+private fun ShopHome(
+    cartCount: Int,
+    onCart: () -> Unit,
+    onCategory: (String) -> Unit,
+    onProduct: (ShopProduct) -> Unit
+) {
+    val offers = remember { ShopCatalog.offers }
+    val bestDiscount = offers.maxOfOrNull { it.discountPercent } ?: 0
+
+    LazyVerticalGrid(
+        columns = GridCells.Adaptive(minSize = 150.dp),
+        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 24.dp),
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+        modifier = Modifier.fillMaxSize()
+    ) {
+        item(span = { GridItemSpan(maxLineSpan) }) {
+            ShopTopBar(title = "Shop", subtitle = "Islamic essentials", cartCount = cartCount, onCart = onCart)
+        }
+
+        // Offers banner
+        item(span = { GridItemSpan(maxLineSpan) }) {
+            Box(
+                Modifier
+                    .fillMaxWidth()
+                    .height(150.dp)
+                    .clip(RoundedCornerShape(20.dp))
+                    .clickable { onCategory(OFFERS_ID) }
+            ) {
+                ShopImage(ShopCatalog.offerBannerImage, "🎁", Modifier.fillMaxSize())
+                Box(
+                    Modifier
+                        .fillMaxSize()
+                        .background(
+                            Brush.horizontalGradient(
+                                listOf(Color(0xE61B3A17), Color(0x991B3A17), Color.Transparent)
+                            )
+                        )
+                )
+                Column(
+                    Modifier
+                        .align(Alignment.CenterStart)
+                        .padding(18.dp)
+                ) {
+                    Surface(color = Color(0xFFFEF08A), shape = RoundedCornerShape(6.dp)) {
+                        Text(
+                            "OFFERS",
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.ExtraBold,
+                            color = Color(0xFF1B3A17),
+                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
+                        )
+                    }
+                    Spacer(Modifier.height(6.dp))
+                    Text("Up to $bestDiscount% off", fontSize = 24.sp, fontWeight = FontWeight.ExtraBold, color = Color.White)
+                    Text("Attar, tasbih, abaya, thobe & more", fontSize = 13.sp, color = Color.White.copy(alpha = 0.9f))
+                    Spacer(Modifier.height(8.dp))
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text("See all offers", fontSize = 13.sp, fontWeight = FontWeight.Bold, color = Color(0xFFFEF08A))
+                        Icon(Icons.Filled.ChevronRight, contentDescription = null, tint = Color(0xFFFEF08A), modifier = Modifier.size(18.dp))
+                    }
+                }
+            }
+        }
+
+        // Category grid
+        item(span = { GridItemSpan(maxLineSpan) }) {
+            SectionTitle("Shop by category")
+        }
+        items(ShopCatalog.categories, key = { it.id }) { cat ->
+            CategoryTile(cat, onClick = { onCategory(cat.id) })
+        }
+
+        // Offers row
+        item(span = { GridItemSpan(maxLineSpan) }) {
+            Column {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    SectionTitle("Today's offers", Modifier.weight(1f))
+                    TextButton(onClick = { onCategory(OFFERS_ID) }) { Text("See all") }
+                }
+                LazyRow(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    items(offers.take(8), key = { it.id }) { p ->
+                        ProductCard(p, Modifier.width(160.dp), onClick = { onProduct(p) })
+                    }
+                }
+            }
+        }
+
+        item(span = { GridItemSpan(maxLineSpan) }) {
+            PreviewNote()
+        }
+    }
+}
+
+@Composable
+private fun ShopTopBar(
+    title: String,
+    subtitle: String?,
+    cartCount: Int,
+    onCart: () -> Unit,
+    onBack: (() -> Unit)? = null
+) {
+    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
+        if (onBack != null) {
+            IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back") }
+            Spacer(Modifier.width(4.dp))
+        }
+        Column(Modifier.weight(1f)) {
+            Text(title, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            if (subtitle != null) {
+                Text(subtitle, fontSize = 13.sp, color = CleanMinTextSecondary, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
+        }
+        BadgedBox(badge = {
+            if (cartCount > 0) Badge(containerColor = OfferRed) { Text("$cartCount") }
+        }) {
+            IconButton(
+                onClick = onCart,
+                modifier = Modifier
+                    .size(44.dp)
+                    .clip(CircleShape)
+                    .background(CleanMinSurfaceVariant)
+            ) {
+                Icon(Icons.Outlined.ShoppingCart, contentDescription = "Cart", tint = CleanMinPrimary)
+            }
+        }
+    }
+}
+
+@Composable
+private fun SectionTitle(text: String, modifier: Modifier = Modifier) {
+    Text(
+        text,
+        style = MaterialTheme.typography.titleMedium,
+        fontWeight = FontWeight.Bold,
+        modifier = modifier.padding(top = 6.dp)
+    )
+}
+
+@Composable
+private fun CategoryTile(cat: ShopCategory, onClick: () -> Unit) {
+    Card(
+        onClick = onClick,
+        shape = RoundedCornerShape(18.dp),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+        elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
+    ) {
+        ShopImage(
+            cat.imageUrl,
+            cat.emoji,
+            Modifier
+                .fillMaxWidth()
+                .aspectRatio(1.25f)
+        )
+        Column(Modifier.padding(horizontal = 12.dp, vertical = 10.dp)) {
+            Text(cat.name, fontWeight = FontWeight.Bold, fontSize = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(
+                cat.subtitle,
+                fontSize = 11.sp,
+                color = CleanMinTextSecondary,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+        }
+    }
+}
+
+// ---------------------------------------------------------------- Category page
+
+@Composable
+private fun CategoryPage(
+    categoryId: String,
+    cartCount: Int,
+    onBack: () -> Unit,
+    onCart: () -> Unit,
+    onProduct: (ShopProduct) -> Unit
+) {
+    val isOffers = categoryId == OFFERS_ID
+    val category = ShopCatalog.category(categoryId)
+    val all = remember(categoryId) { if (isOffers) ShopCatalog.offers else ShopCatalog.productsIn(categoryId) }
+    // For offers, the "types" are the categories that have offers
+    val types = remember(categoryId) {
+        if (isOffers) ShopCatalog.categories.filter { c -> all.any { it.categoryId == c.id } }.map { it.name }
+        else category?.types.orEmpty()
+    }
+    var selected by rememberSaveable(categoryId) { mutableStateOf<String?>(null) }
+    val shown = all.filter { p ->
+        selected == null || (if (isOffers) ShopCatalog.category(p.categoryId)?.name == selected else p.type == selected)
+    }
+
+    LazyVerticalGrid(
+        columns = GridCells.Adaptive(minSize = 150.dp),
+        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 24.dp),
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+        modifier = Modifier.fillMaxSize()
+    ) {
+        item(span = { GridItemSpan(maxLineSpan) }) {
+            ShopTopBar(
+                title = if (isOffers) "Offers" else category?.name ?: "Shop",
+                subtitle = if (isOffers) "Best prices right now" else category?.subtitle,
+                cartCount = cartCount,
+                onCart = onCart,
+                onBack = onBack
+            )
+        }
+        item(span = { GridItemSpan(maxLineSpan) }) {
+            LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                item {
+                    FilterChip(selected = selected == null, onClick = { selected = null }, label = { Text("All") })
+                }
+                items(types) { t ->
+                    FilterChip(
+                        selected = selected == t,
+                        onClick = { selected = if (selected == t) null else t },
+                        label = { Text(t) }
+                    )
+                }
+            }
+        }
+        if (shown.isEmpty()) {
+            item(span = { GridItemSpan(maxLineSpan) }) {
+                Text(
+                    "No items here yet — new stock coming soon.",
+                    color = CleanMinTextSecondary,
+                    modifier = Modifier.padding(vertical = 32.dp)
+                )
+            }
+        }
+        items(shown, key = { it.id }) { p ->
+            ProductCard(p, onClick = { onProduct(p) })
+        }
+        item(span = { GridItemSpan(maxLineSpan) }) { PreviewNote() }
+    }
+}
+
+@Composable
+private fun ProductCard(p: ShopProduct, modifier: Modifier = Modifier, onClick: () -> Unit) {
+    val emoji = ShopCatalog.category(p.categoryId)?.emoji ?: "🛍️"
+    Card(
+        onClick = onClick,
+        modifier = modifier,
+        shape = RoundedCornerShape(16.dp),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+        elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
+    ) {
+        Box {
+            ShopImage(
+                p.imageUrl,
+                emoji,
+                Modifier
+                    .fillMaxWidth()
+                    .aspectRatio(1f)
+            )
+            if (p.isOnOffer) {
+                Surface(
+                    color = OfferRed,
+                    shape = RoundedCornerShape(bottomEnd = 10.dp),
+                    modifier = Modifier.align(Alignment.TopStart)
+                ) {
+                    Text(
+                        "${p.discountPercent}% OFF",
+                        color = Color.White,
+                        fontSize = 10.sp,
+                        fontWeight = FontWeight.ExtraBold,
+                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
+                    )
+                }
+            }
+        }
+        Column(Modifier.padding(10.dp)) {
+            Text(p.type, fontSize = 10.sp, color = Gold, fontWeight = FontWeight.SemiBold, maxLines = 1)
+            Text(
+                p.name,
+                fontSize = 13.sp,
+                fontWeight = FontWeight.SemiBold,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+                minLines = 2
+            )
+            Spacer(Modifier.height(4.dp))
+            PriceRow(p, big = false)
+        }
+    }
+}
+
+@Composable
+private fun PriceRow(p: ShopProduct, big: Boolean) {
+    Row(verticalAlignment = Alignment.Bottom) {
+        Text(
+            formatRupees(p.price),
+            fontSize = if (big) 24.sp else 15.sp,
+            fontWeight = FontWeight.ExtraBold,
+            color = CleanMinPrimary
+        )
+        if (p.isOnOffer) {
+            Spacer(Modifier.width(6.dp))
+            Text(
+                formatRupees(p.mrp),
+                fontSize = if (big) 15.sp else 11.sp,
+                color = CleanMinTextSecondary,
+                textDecoration = TextDecoration.LineThrough,
+                modifier = Modifier.padding(bottom = if (big) 3.dp else 1.dp)
+            )
+            if (big) {
+                Spacer(Modifier.width(8.dp))
+                Text(
+                    "${p.discountPercent}% off",
+                    fontSize = 15.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = OfferRed,
+                    modifier = Modifier.padding(bottom = 3.dp)
+                )
+            }
+        }
+    }
+}
+
+// ---------------------------------------------------------------- Product detail
+
+@Composable
+private fun ProductDialog(product: ShopProduct, onDismiss: () -> Unit, onGoToCart: () -> Unit) {
+    val category = ShopCatalog.category(product.categoryId)
+    var size by remember(product.id) { mutableStateOf(product.sizes.firstOrNull().orEmpty()) }
+    var qty by remember(product.id) { mutableIntStateOf(1) }
+    var added by remember(product.id) { mutableStateOf(false) }
+
+    Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+        Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
+            Column(
+                Modifier
+                    .fillMaxSize()
+                    .windowInsetsPadding(WindowInsets.safeDrawing)
+            ) {
+                Column(
+                    Modifier
+                        .weight(1f)
+                        .verticalScroll(rememberScrollState())
+                ) {
+                    Box {
+                        ShopImage(
+                            product.imageUrl,
+                            category?.emoji ?: "🛍️",
+                            Modifier
+                                .fillMaxWidth()
+                                .heightIn(max = 420.dp)
+                                .aspectRatio(1f)
+                        )
+                        IconButton(
+                            onClick = onDismiss,
+                            modifier = Modifier
+                                .padding(12.dp)
+                                .size(40.dp)
+                                .clip(CircleShape)
+                                .background(Color.White.copy(alpha = 0.9f))
+                        ) { Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back") }
+                    }
+                    Column(Modifier.padding(20.dp)) {
+                        Text(
+                            "${category?.name.orEmpty()} • ${product.type}",
+                            fontSize = 12.sp,
+                            color = Gold,
+                            fontWeight = FontWeight.SemiBold
+                        )
+                        Spacer(Modifier.height(4.dp))
+                        Text(product.name, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+                        Spacer(Modifier.height(8.dp))
+                        PriceRow(product, big = true)
+                        Text("Inclusive of all taxes", fontSize = 11.sp, color = CleanMinTextSecondary)
+                        Spacer(Modifier.height(14.dp))
+                        Text(product.description, fontSize = 14.sp, lineHeight = 20.sp)
+
+                        if (product.sizes.isNotEmpty()) {
+                            Spacer(Modifier.height(18.dp))
+                            Text("Size", fontWeight = FontWeight.Bold, fontSize = 14.sp)
+                            Spacer(Modifier.height(6.dp))
+                            LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                items(product.sizes) { s ->
+                                    FilterChip(selected = size == s, onClick = { size = s }, label = { Text(s) })
+                                }
+                            }
+                        }
+
+                        Spacer(Modifier.height(18.dp))
+                        Text("Quantity", fontWeight = FontWeight.Bold, fontSize = 14.sp)
+                        Spacer(Modifier.height(6.dp))
+                        QuantityStepper(qty, onChange = { qty = it.coerceIn(1, 20) })
+
+                        Spacer(Modifier.height(16.dp))
+                        PreviewNote()
+                    }
+                }
+
+                // Bottom action bar
+                Surface(shadowElevation = 8.dp, color = MaterialTheme.colorScheme.surface) {
+                    Row(
+                        Modifier
+                            .fillMaxWidth()
+                            .padding(16.dp),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        if (added) {
+                            OutlinedButton(
+                                onClick = onDismiss,
+                                modifier = Modifier.weight(1f),
+                                shape = RoundedCornerShape(12.dp)
+                            ) { Text("Keep shopping") }
+                            Button(
+                                onClick = onGoToCart,
+                                modifier = Modifier.weight(1f),
+                                shape = RoundedCornerShape(12.dp),
+                                colors = ButtonDefaults.buttonColors(containerColor = CleanMinPrimary)
+                            ) { Text("Go to cart") }
+                        } else {
+                            Button(
+                                onClick = {
+                                    ShopCart.add(product.id, size, qty)
+                                    added = true
+                                },
+                                enabled = product.inStock,
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(50.dp),
+                                shape = RoundedCornerShape(12.dp),
+                                colors = ButtonDefaults.buttonColors(containerColor = CleanMinPrimary)
+                            ) {
+                                Icon(Icons.Filled.AddShoppingCart, contentDescription = null)
+                                Spacer(Modifier.width(8.dp))
+                                Text(
+                                    if (product.inStock) "Add to cart • ${formatRupees(product.price * qty)}" else "Out of stock",
+                                    fontWeight = FontWeight.Bold
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun QuantityStepper(qty: Int, onChange: (Int) -> Unit) {
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        modifier = Modifier
+            .clip(RoundedCornerShape(12.dp))
+            .background(CleanMinSurfaceVariant)
+    ) {
+        IconButton(onClick = { onChange(qty - 1) }, modifier = Modifier.size(36.dp)) {
+            Icon(Icons.Filled.Remove, contentDescription = "Less", modifier = Modifier.size(18.dp))
+        }
+        Text("$qty", fontWeight = FontWeight.Bold, modifier = Modifier.widthIn(min = 24.dp), textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+        IconButton(onClick = { onChange(qty + 1) }, modifier = Modifier.size(36.dp)) {
+            Icon(Icons.Filled.Add, contentDescription = "More", modifier = Modifier.size(18.dp))
+        }
+    }
+}
+
+// ---------------------------------------------------------------- Cart
+
+@Composable
+private fun CartDialog(lines: List<CartLine>, onDismiss: () -> Unit, onProduct: (ShopProduct) -> Unit) {
+    var showOrderInfo by remember { mutableStateOf(false) }
+    val subtotal = lines.sumOf { it.total }
+    val savings = lines.sumOf { if (it.product.isOnOffer) (it.product.mrp - it.product.price) * it.quantity else 0 }
+
+    Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+        Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
+            Column(
+                Modifier
+                    .fillMaxSize()
+                    .windowInsetsPadding(WindowInsets.safeDrawing)
+            ) {
+                Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(8.dp)) {
+                    IconButton(onClick = onDismiss) { Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back") }
+                    Text("My cart", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+                    if (lines.isNotEmpty()) {
+                        TextButton(onClick = { ShopCart.clear() }) { Text("Clear", color = OfferRed) }
+                    }
+                }
+
+                if (lines.isEmpty()) {
+                    Column(
+                        Modifier
+                            .weight(1f)
+                            .fillMaxWidth(),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.Center
+                    ) {
+                        Text("🛒", fontSize = 56.sp)
+                        Spacer(Modifier.height(8.dp))
+                        Text("Your cart is empty", fontWeight = FontWeight.Bold)
+                        Text("Add items from the shop to see them here.", fontSize = 13.sp, color = CleanMinTextSecondary)
+                        Spacer(Modifier.height(16.dp))
+                        Button(onClick = onDismiss, colors = ButtonDefaults.buttonColors(containerColor = CleanMinPrimary)) {
+                            Text("Start shopping")
+                        }
+                    }
+                } else {
+                    LazyColumn(
+                        Modifier.weight(1f),
+                        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 4.dp),
+                        verticalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        items(lines, key = { it.key }) { line ->
+                            Card(
+                                shape = RoundedCornerShape(16.dp),
+                                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
+                            ) {
+                                Row(Modifier.padding(10.dp), verticalAlignment = Alignment.CenterVertically) {
+                                    ShopImage(
+                                        line.product.imageUrl,
+                                        ShopCatalog.category(line.product.categoryId)?.emoji ?: "🛍️",
+                                        Modifier
+                                            .size(72.dp)
+                                            .clip(RoundedCornerShape(12.dp))
+                                            .clickable { onProduct(line.product) }
+                                    )
+                                    Spacer(Modifier.width(12.dp))
+                                    Column(Modifier.weight(1f)) {
+                                        Text(line.product.name, fontWeight = FontWeight.SemiBold, fontSize = 14.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                                        if (line.size.isNotBlank()) {
+                                            Text("Size: ${line.size}", fontSize = 12.sp, color = CleanMinTextSecondary)
+                                        }
+                                        Spacer(Modifier.height(4.dp))
+                                        Row(verticalAlignment = Alignment.CenterVertically) {
+                                            Text(formatRupees(line.total), fontWeight = FontWeight.Bold, color = CleanMinPrimary, modifier = Modifier.weight(1f))
+                                            QuantityStepper(line.quantity, onChange = { ShopCart.setQuantity(line.key, it) })
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+
+                    Surface(shadowElevation = 8.dp, color = MaterialTheme.colorScheme.surface) {
+                        Column(Modifier.padding(16.dp)) {
+                            Row {
+                                Text("Subtotal (${lines.sumOf { it.quantity }} items)", modifier = Modifier.weight(1f))
+                                Text(formatRupees(subtotal), fontWeight = FontWeight.Bold)
+                            }
+                            if (savings > 0) {
+                                Text("You save ${formatRupees(savings)} on offers", fontSize = 12.sp, color = OfferRed, fontWeight = FontWeight.SemiBold)
+                            }
+                            Spacer(Modifier.height(10.dp))
+                            Button(
+                                onClick = { showOrderInfo = true },
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(50.dp),
+                                shape = RoundedCornerShape(12.dp),
+                                colors = ButtonDefaults.buttonColors(containerColor = CleanMinPrimary)
+                            ) { Text("Place order", fontWeight = FontWeight.Bold) }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    if (showOrderInfo) {
+        AlertDialog(
+            onDismissRequest = { showOrderInfo = false },
+            icon = { Icon(Icons.Filled.Storefront, contentDescription = null, tint = CleanMinPrimary) },
+            title = { Text("Ordering opens soon") },
+            text = { Text("The shop is in preview. Your cart is saved on this phone, and you'll be able to place the order once the shop opens, in shā' Allāh.") },
+            confirmButton = { TextButton(onClick = { showOrderInfo = false }) { Text("OK") } }
+        )
+    }
+}
+
+// ---------------------------------------------------------------- Shared bits
+
+@Composable
+private fun PreviewNote() {
+    Surface(
+        color = Color(0xFFFFF7ED),
+        shape = RoundedCornerShape(12.dp),
+        border = BorderStroke(1.dp, Color(0xFFFED7AA)),
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
+            Icon(Icons.Filled.Info, contentDescription = null, tint = Gold, modifier = Modifier.size(18.dp))
+            Spacer(Modifier.width(8.dp))
+            Text(
+                "Preview shop: items, prices and photos are samples. Real products are coming soon.",
+                fontSize = 12.sp,
+                color = Color(0xFF7C2D12)
+            )
+        }
+    }
+}
+
+/** Product / category photo with an emoji tile underneath (shown while loading, offline, or with no photo). */
+@Composable
+private fun ShopImage(url: String, emoji: String, modifier: Modifier = Modifier) {
+    val context = LocalContext.current
+    Box(
+        modifier.background(Brush.linearGradient(listOf(CleanMinPrimaryContainer, Color(0xFFF1F5E9)))),
+        contentAlignment = Alignment.Center
+    ) {
+        Text(emoji, fontSize = 40.sp)
+        if (url.isNotBlank()) {
+            AsyncImage(
+                model = ImageRequest.Builder(context).data(url).crossfade(true).build(),
+                contentDescription = null,
+                contentScale = ContentScale.Crop,
+                modifier = Modifier.matchParentSize()
+            )
+        }
+    }
+}
