@@ -167,7 +167,7 @@ class SalahViewModel(
             )
         }.sortedBy { it.distanceKm }
 
-        // Use the chosen mosque while you're near it (within 5 km); after moving, use the nearest one
+        // Use the chosen mosque while you're near it (within 1 km); after moving away, use the nearest one
         val chosen = defId?.let { id -> mapped.find { it.id == id } }
         if (chosen != null && chosen.distanceKm <= DEFAULT_MOSQUE_RADIUS_KM) {
             chosen.copy(isDefault = true)
@@ -178,7 +178,7 @@ class SalahViewModel(
 
     /**
      * Prayer times to show: the default mosque's own jamaat times when it has them
-     * (and you're within 5 km of it), otherwise the calculated Hanafi times.
+     * (and you're within 1 km of it), otherwise the calculated Hanafi times.
      */
     val displayPrayerTimes: StateFlow<DailyPrayerTimes> = combine(_prayerTimes, defaultMosque) { times, mosque ->
         if (mosque != null && mosque.distanceKm <= DEFAULT_MOSQUE_RADIUS_KM) times.withMosqueTimes(mosque) else times
@@ -460,6 +460,19 @@ class SalahViewModel(
         }
     }
 
+    /** Follow the user while the app is open (called on app start / stop). */
+    fun startLiveLocation() {
+        locationRepository?.startLiveUpdates(viewModelScope) {
+            scheduleAllPrayerAlarms()
+            fetchLocalMosques(force = false)
+            refreshCommunityMosques()
+        }
+    }
+
+    fun stopLiveLocation() {
+        locationRepository?.stopLiveUpdates()
+    }
+
     fun clearLocationMessage() {
         _locationMessage.value = null
     }
@@ -532,7 +545,7 @@ class SalahViewModel(
 
     private companion object {
         /** The chosen default mosque is used while you're within this distance of it. */
-        const val DEFAULT_MOSQUE_RADIUS_KM = 5.0
+        const val DEFAULT_MOSQUE_RADIUS_KM = 1.0
         /** Community mosques shown around you. */
         const val COMMUNITY_RADIUS_KM = 30.0
     }

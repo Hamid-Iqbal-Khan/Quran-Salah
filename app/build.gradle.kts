@@ -115,6 +115,7 @@ dependencies {
   implementation(libs.firebase.auth)
   implementation(libs.androidx.credentials)
   implementation(libs.androidx.credentials.play.services)
+  implementation(libs.play.services.location)
   // Phone-number hint ("use the number on this phone") on the profile step
   implementation("com.google.android.gms:play-services-auth:21.3.0")
   implementation(libs.googleid)

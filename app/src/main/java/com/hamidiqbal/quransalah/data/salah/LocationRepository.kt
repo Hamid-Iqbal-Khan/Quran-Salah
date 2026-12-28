@@ -132,14 +132,38 @@ class LocationRepository(private val context: Context) {
             }
         }
 
-        // A recent cached position (under 5 minutes old) is accurate enough for Qibla & prayer times
+        // A very recent cached position (under 1 minute old) is still where the user is
         val cached = bestLocation
-        if (cached != null && System.currentTimeMillis() - cached.time < 5 * 60 * 1000L) {
+        if (cached != null && System.currentTimeMillis() - cached.time < 60 * 1000L) {
             publish(cached)
             return
         }
 
-        // Otherwise ask the device for a fresh fix of where it is right now
+        // Ask Google Play services for a precise fix of where the phone is right now
+        try {
+            val fused = com.google.android.gms.location.LocationServices.getFusedLocationProviderClient(context)
+            fused.getCurrentLocation(
+                com.google.android.gms.location.Priority.PRIORITY_HIGH_ACCURACY,
+                com.google.android.gms.tasks.CancellationTokenSource().token
+            ).addOnSuccessListener { loc ->
+                if (loc != null) publish(loc) else legacyFix(lm, cached, delivered, ::publish)
+            }.addOnFailureListener {
+                legacyFix(lm, cached, delivered, ::publish)
+            }
+        } catch (e: Exception) {
+            legacyFix(lm, cached, delivered, ::publish)
+        }
+    }
+
+    /** Fallback for phones without Google Play services: one fresh fix from the system, else the cached one. */
+    @SuppressLint("MissingPermission")
+    private fun legacyFix(
+        lm: LocationManager,
+        cached: Location?,
+        delivered: java.util.concurrent.atomic.AtomicBoolean,
+        publish: (Location?) -> Unit
+    ) {
+        if (delivered.get()) return
         try {
             val provider = if (lm.isProviderEnabled(LocationManager.NETWORK_PROVIDER)) {
                 LocationManager.NETWORK_PROVIDER
@@ -181,6 +205,54 @@ class LocationRepository(private val context: Context) {
         } catch (e: Exception) {
             publish(cached)
         }
+    }
+
+    // ---------------- Following the user while the app is open ----------------
+
+    private var liveCallback: com.google.android.gms.location.LocationCallback? = null
+
+    /**
+     * While the app is on screen, gets a new position whenever the phone moves about 150 m, so prayer
+     * times, Qibla and nearby mosques follow the user. [onMoved] runs after the new place is saved.
+     */
+    @SuppressLint("MissingPermission")
+    fun startLiveUpdates(scope: CoroutineScope, onMoved: (UserLocation) -> Unit) {
+        if (!hasLocationPermission() || liveCallback != null) return
+        try {
+            val fused = com.google.android.gms.location.LocationServices.getFusedLocationProviderClient(context)
+            val request = com.google.android.gms.location.LocationRequest.Builder(
+                com.google.android.gms.location.Priority.PRIORITY_BALANCED_POWER_ACCURACY, 60_000L
+            )
+                .setMinUpdateDistanceMeters(150f)
+                .setMinUpdateIntervalMillis(30_000L)
+                .build()
+            val cb = object : com.google.android.gms.location.LocationCallback() {
+                override fun onLocationResult(result: com.google.android.gms.location.LocationResult) {
+                    val l = result.lastLocation ?: return
+                    val cur = _userLocation.value
+                    val moved = FloatArray(1)
+                    Location.distanceBetween(cur.latitude, cur.longitude, l.latitude, l.longitude, moved)
+                    if (moved[0] < 150f) return
+                    scope.launch {
+                        val loc = resolveLocationDetails(l.latitude, l.longitude, true)
+                        saveLocation(loc)
+                        withContext(Dispatchers.Main) { onMoved(loc) }
+                    }
+                }
+            }
+            fused.requestLocationUpdates(request, cb, Looper.getMainLooper())
+            liveCallback = cb
+        } catch (e: Exception) {
+            // Google Play services not available: the app still updates each time it's opened
+        }
+    }
+
+    fun stopLiveUpdates() {
+        val cb = liveCallback ?: return
+        liveCallback = null
+        try {
+            com.google.android.gms.location.LocationServices.getFusedLocationProviderClient(context).removeLocationUpdates(cb)
+        } catch (e: Exception) { }
     }
 
     suspend fun resolveLocationDetails(

@@ -228,7 +228,11 @@ class MainActivity : ComponentActivity() {
                             salahViewModel.detectDeviceLocation()
                         }
                         // Leaving the app: quiet backup of personal data to the user's own Google Drive
+                        if (event == androidx.lifecycle.Lifecycle.Event.ON_START) {
+                            salahViewModel.startLiveLocation()
+                        }
                         if (event == androidx.lifecycle.Lifecycle.Event.ON_STOP) {
+                            salahViewModel.stopLiveLocation()
                             com.hamidiqbal.quransalah.data.backup.DriveBackup.autoBackup(applicationContext)
                         }
                     }
