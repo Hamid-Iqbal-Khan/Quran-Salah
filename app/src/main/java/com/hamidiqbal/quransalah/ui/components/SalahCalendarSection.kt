@@ -1,5 +1,6 @@
 package com.hamidiqbal.quransalah.ui.components
 
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.tween
@@ -134,6 +135,8 @@ fun SalahCalendarSection(
     val days = remember(year, month) {
         generateCalendarDays(year, month)
     }
+    // Opens showing today only; the calendar icon expands the full month
+    var expanded by rememberSaveable { mutableStateOf(false) }
 
     // Calculate monthly statistics
     val totalPossiblePrayers = days.filter { it.isCurrentMonth }.size * 5
@@ -167,17 +170,27 @@ fun SalahCalendarSection(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    modifier = Modifier
+                        .weight(1f)
+                        .clip(RoundedCornerShape(12.dp))
+                        .clickable {
+                            if (expanded) profileViewModel.goToToday()
+                            expanded = !expanded
+                        }
+                        .testTag("calendar_expand_toggle")
+                ) {
                     Surface(
                         shape = CircleShape,
-                        color = CleanMinPrimaryContainer,
+                        color = if (expanded) CleanMinPrimary else CleanMinPrimaryContainer,
                         modifier = Modifier.size(38.dp)
                     ) {
                         Box(contentAlignment = Alignment.Center) {
                             Icon(
-                                imageVector = Icons.Filled.CalendarMonth,
+                                imageVector = if (expanded) Icons.Filled.ExpandLess else Icons.Filled.CalendarMonth,
                                 contentDescription = null,
-                                tint = CleanMinPrimary,
+                                tint = if (expanded) Color.White else CleanMinPrimary,
                                 modifier = Modifier.size(20.dp)
                             )
                         }
@@ -198,6 +211,11 @@ fun SalahCalendarSection(
                             fontSize = 14.5.sp,
                             fontWeight = FontWeight.Bold,
                             color = MaterialTheme.colorScheme.onSurface
+                        )
+                        Text(
+                            text = if (expanded) "Tap to close calendar" else "Tap the calendar to see the month",
+                            fontSize = 10.5.sp,
+                            color = CleanMinTextMuted
                         )
                     }
                 }
@@ -230,6 +248,8 @@ fun SalahCalendarSection(
 
             Spacer(modifier = Modifier.height(14.dp))
 
+            AnimatedVisibility(visible = expanded) {
+            Column {
             // 2. Month Selector Navigation Bar (Prev, Month Year, Next, Today)
             Surface(
                 color = CleanMinSurfaceVariant.copy(alpha = 0.5f),
@@ -338,6 +358,9 @@ fun SalahCalendarSection(
 
             Spacer(modifier = Modifier.height(16.dp))
 
+            }
+            }
+
             // 5. Selected Day's Interactive Salah Checklist
             SelectedDayPrayerTrackerCard(
                 dateString = selectedDateStr,
@@ -346,6 +369,7 @@ fun SalahCalendarSection(
                 onMarkAll = { done -> profileViewModel.markAllPrayersForSelectedDate(done) }
             )
 
+            if (expanded) {
             Spacer(modifier = Modifier.height(14.dp))
 
             // 6. Monthly Overview Quick Stats Strip
@@ -427,6 +451,7 @@ fun SalahCalendarSection(
                         )
                     }
                 }
+            }
             }
         }
     }
@@ -607,16 +632,78 @@ private fun SelectedDayPrayerTrackerCard(
                 Triple("Isha", "العشاء", record?.isha ?: false)
             )
 
-            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
                 prayers.forEach { (name, arabicName, isDone) ->
-                    PrayerChecklistItem(
+                    PrayerCheckChip(
                         prayerName = name,
                         arabicName = arabicName,
                         isDone = isDone,
-                        onToggle = { onTogglePrayer(name) }
+                        onToggle = { onTogglePrayer(name) },
+                        modifier = Modifier.weight(1f)
                     )
                 }
             }
+        }
+    }
+}
+
+/** One prayer as a small checkbox with its name (five sit in one row). */
+@Composable
+private fun PrayerCheckChip(
+    prayerName: String,
+    arabicName: String,
+    isDone: Boolean,
+    onToggle: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val bgColor by animateColorAsState(
+        targetValue = if (isDone) CleanMinPrimaryContainer else MaterialTheme.colorScheme.surface,
+        animationSpec = tween(200),
+        label = "chipBg"
+    )
+    Surface(
+        modifier = modifier
+            .clip(RoundedCornerShape(12.dp))
+            .clickable { onToggle() }
+            .testTag("prayer_check_item_$prayerName"),
+        color = bgColor,
+        shape = RoundedCornerShape(12.dp),
+        border = BorderStroke(1.dp, if (isDone) CleanMinPrimary.copy(alpha = 0.45f) else CleanMinBorder)
+    ) {
+        Column(
+            modifier = Modifier.padding(vertical = 8.dp, horizontal = 2.dp),
+            horizontalAlignment = Alignment.CenterHorizontally
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(24.dp)
+                    .clip(RoundedCornerShape(7.dp))
+                    .background(if (isDone) CleanMinPrimary else CleanMinSurfaceVariant)
+                    .border(1.5.dp, if (isDone) CleanMinPrimary else CleanMinTextMuted.copy(alpha = 0.5f), RoundedCornerShape(7.dp)),
+                contentAlignment = Alignment.Center
+            ) {
+                if (isDone) {
+                    Icon(Icons.Filled.Check, contentDescription = "$prayerName done", tint = Color.White, modifier = Modifier.size(16.dp))
+                }
+            }
+            Spacer(modifier = Modifier.height(5.dp))
+            Text(
+                text = prayerName,
+                fontSize = 11.sp,
+                fontWeight = FontWeight.Bold,
+                color = if (isDone) CleanMinPrimary else MaterialTheme.colorScheme.onSurface,
+                maxLines = 1,
+                softWrap = false
+            )
+            Text(
+                text = arabicName,
+                fontSize = 10.sp,
+                color = if (isDone) CleanMinPrimary.copy(alpha = 0.8f) else CleanMinTextMuted,
+                maxLines = 1
+            )
         }
     }
 }

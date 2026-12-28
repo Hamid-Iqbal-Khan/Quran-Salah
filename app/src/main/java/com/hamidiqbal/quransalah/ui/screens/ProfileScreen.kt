@@ -132,10 +132,6 @@ fun ProfileScreen(
                 AccountCard(profileViewModel = profileViewModel)
             }
 
-            // Personal data backup to the user's own Google Drive (signed-in users)
-            if (isFirebaseAuthenticated) {
-                item { com.hamidiqbal.quransalah.ui.components.DriveBackupCard() }
-            }
 
             // 2. Salah Calendar & Daily Prayer Tracker
             item {

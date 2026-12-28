@@ -4,6 +4,8 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.IntentSenderRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -82,112 +84,134 @@ private fun formatDriveTime(iso: String): String = runCatching {
     formatWhen(f.parse(iso.take(19))!!.time)
 }.getOrDefault(iso)
 
-/** Profile card: Google Drive backup status with back up / restore. Shown to signed-in users. */
+/**
+ * Signed-in status + Google Drive backup (back up / restore), shown inside the account card
+ * as one green section.
+ */
 @Composable
-fun DriveBackupCard() {
+fun DriveBackupPanel() {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val email by DriveBackup.driveEmail.collectAsState()
     val last by DriveBackup.lastBackupAt.collectAsState()
-    val status by DriveBackup.status.collectAsState()
     var message by remember { mutableStateOf<String?>(null) }
     var confirmRestore by remember { mutableStateOf<DriveBackup.BackupInfo?>(null) }
     var restoreToken by remember { mutableStateOf<String?>(null) }
     var busy by remember { mutableStateOf(false) }
+    val green = Color(0xFF166534)
 
     val drive = rememberDriveAccess(scope) { err ->
         busy = false
         message = err
     }
 
-    Card(
-        modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(18.dp),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-        elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
+    Column(
+        Modifier
+            .fillMaxWidth()
+            .background(Color(0xFFF0FDF4), RoundedCornerShape(14.dp))
+            .border(1.dp, Color(0xFFBBF7D0), RoundedCornerShape(14.dp))
+            .padding(12.dp)
     ) {
-        Column(Modifier.padding(16.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Box(
-                    Modifier
-                        .size(40.dp)
-                        .background(Color(0xFFE8F0FE), CircleShape),
-                    contentAlignment = Alignment.Center
-                ) { Icon(Icons.Filled.CloudUpload, contentDescription = null, tint = DriveBlue) }
-                Spacer(Modifier.width(12.dp))
-                Column(Modifier.weight(1f)) {
-                    Text("Google Drive backup", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-                    Text(
-                        if (email != null) "Saved to $email • last backup ${formatWhen(last)}"
-                        else "Keep your reading, favourites and prayer tracker safe in your own Google Drive",
-                        fontSize = 12.sp,
-                        color = CleanMinTextSecondary
-                    )
-                }
-            }
-            Spacer(Modifier.height(12.dp))
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Button(
-                    onClick = {
-                        busy = true
-                        message = null
-                        drive { token ->
-                            try {
-                                DriveBackup.backup(context, token)
-                                message = "Backed up ✓"
-                            } catch (e: Exception) {
-                                message = e.message
-                            }
-                            busy = false
-                        }
-                    },
-                    enabled = !busy,
-                    shape = RoundedCornerShape(10.dp),
-                    colors = ButtonDefaults.buttonColors(containerColor = DriveBlue),
-                    modifier = Modifier.weight(1f)
-                ) {
-                    if (busy) CircularProgressIndicator(Modifier.size(16.dp), color = Color.White, strokeWidth = 2.dp)
-                    else Text("Back up now", fontSize = 13.sp, maxLines = 1)
-                }
-                OutlinedButton(
-                    onClick = {
-                        busy = true
-                        message = null
-                        drive { token ->
-                            try {
-                                val info = DriveBackup.findBackup(token)
-                                if (info == null) message = "No backup in your Google Drive yet."
-                                else {
-                                    restoreToken = token
-                                    confirmRestore = info
-                                }
-                            } catch (e: Exception) {
-                                message = e.message
-                            }
-                            busy = false
-                        }
-                    },
-                    enabled = !busy,
-                    shape = RoundedCornerShape(10.dp),
-                    modifier = Modifier.weight(1f)
-                ) { Text("Restore", fontSize = 13.sp, color = DriveBlue) }
-            }
-            message?.let {
-                Spacer(Modifier.height(8.dp))
-                Text(it, fontSize = 12.sp, color = if (it.endsWith("✓")) Color(0xFF166534) else MaterialTheme.colorScheme.error)
-            }
-            if (email != null) {
+        Row(verticalAlignment = Alignment.Top) {
+            Icon(
+                if (email != null) Icons.Filled.CloudDone else Icons.Filled.CloudUpload,
+                contentDescription = null,
+                tint = Color(0xFF16A34A),
+                modifier = Modifier
+                    .padding(top = 2.dp)
+                    .size(18.dp)
+            )
+            Spacer(Modifier.width(8.dp))
+            Column(Modifier.weight(1f)) {
                 Text(
-                    "Backs up automatically when you leave the app. Only you can see it — it's stored in a private app folder in your Drive.",
-                    fontSize = 11.sp,
-                    color = CleanMinTextMuted,
-                    modifier = Modifier.padding(top = 6.dp)
+                    if (email != null) "Signed in • backed up to Google Drive" else "Signed in",
+                    fontSize = 13.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = green
                 )
-                TextButton(
-                    onClick = { DriveBackup.disconnect(context) },
-                    contentPadding = PaddingValues(horizontal = 0.dp)
-                ) { Text("Turn off backup", fontSize = 12.sp, color = CleanMinTextSecondary) }
+                Text(
+                    if (email != null) "Last backup ${formatWhen(last)} • automatic when you leave the app"
+                    else "Back up your reading, favourites and prayer tracker to your own Google Drive",
+                    fontSize = 11.5.sp,
+                    color = green.copy(alpha = 0.85f)
+                )
             }
+        }
+        Spacer(Modifier.height(10.dp))
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Button(
+                onClick = {
+                    busy = true
+                    message = null
+                    drive { token ->
+                        try {
+                            DriveBackup.backup(context, token)
+                            message = "Backed up ✓"
+                        } catch (e: Exception) {
+                            message = e.message
+                        }
+                        busy = false
+                    }
+                },
+                enabled = !busy,
+                shape = RoundedCornerShape(10.dp),
+                colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF16A34A)),
+                contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp),
+                modifier = Modifier
+                    .weight(1f)
+                    .height(40.dp)
+            ) {
+                if (busy) CircularProgressIndicator(Modifier.size(16.dp), color = Color.White, strokeWidth = 2.dp)
+                else {
+                    Icon(Icons.Filled.Backup, contentDescription = null, modifier = Modifier.size(16.dp))
+                    Spacer(Modifier.width(6.dp))
+                    Text("Back up", fontSize = 13.sp, maxLines = 1)
+                }
+            }
+            OutlinedButton(
+                onClick = {
+                    busy = true
+                    message = null
+                    drive { token ->
+                        try {
+                            val info = DriveBackup.findBackup(token)
+                            if (info == null) message = "No backup in your Google Drive yet."
+                            else {
+                                restoreToken = token
+                                confirmRestore = info
+                            }
+                        } catch (e: Exception) {
+                            message = e.message
+                        }
+                        busy = false
+                    }
+                },
+                enabled = !busy,
+                shape = RoundedCornerShape(10.dp),
+                border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFF86EFAC)),
+                contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp),
+                modifier = Modifier
+                    .weight(1f)
+                    .height(40.dp)
+            ) {
+                Icon(Icons.Filled.Restore, contentDescription = null, tint = green, modifier = Modifier.size(16.dp))
+                Spacer(Modifier.width(6.dp))
+                Text("Restore", fontSize = 13.sp, color = green, maxLines = 1)
+            }
+        }
+        message?.let {
+            Spacer(Modifier.height(6.dp))
+            Text(it, fontSize = 12.sp, color = if (it.endsWith("✓")) green else MaterialTheme.colorScheme.error)
+        }
+        if (email != null) {
+            Text(
+                "Turn off backup",
+                fontSize = 11.5.sp,
+                color = CleanMinTextSecondary,
+                modifier = Modifier
+                    .padding(top = 8.dp)
+                    .clickable { DriveBackup.disconnect(context) }
+            )
         }
     }
 

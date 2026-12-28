@@ -10,6 +10,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.Logout
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -114,30 +115,19 @@ private fun SignedInAccount(
         IconButton(onClick = onEditProfile) {
             Icon(Icons.Filled.Edit, contentDescription = "Edit profile", tint = CleanMinPrimary)
         }
+        IconButton(onClick = { confirmSignOut = true }) {
+            Icon(
+                Icons.AutoMirrored.Filled.Logout,
+                contentDescription = "Sign out",
+                tint = Color(0xFFDC2626)
+            )
+        }
     }
 
     Spacer(modifier = Modifier.height(14.dp))
 
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .background(Color(0xFFF0FDF4), RoundedCornerShape(12.dp))
-            .border(1.dp, Color(0xFFBBF7D0), RoundedCornerShape(12.dp))
-            .padding(horizontal = 12.dp, vertical = 6.dp),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        Icon(Icons.Filled.CloudDone, contentDescription = null, tint = Color(0xFF16A34A), modifier = Modifier.size(16.dp))
-        Spacer(modifier = Modifier.width(8.dp))
-        Text(
-            text = "Signed in • your progress backs up to your own Google Drive",
-            fontSize = 12.sp,
-            color = Color(0xFF166534),
-            modifier = Modifier.weight(1f)
-        )
-        TextButton(onClick = { confirmSignOut = true }) {
-            Text("Sign out", fontSize = 12.sp, color = Color(0xFFDC2626), fontWeight = FontWeight.Bold)
-        }
-    }
+    // Signed-in status with Google Drive backup / restore
+    DriveBackupPanel()
 
     if (confirmSignOut) {
         AlertDialog(
