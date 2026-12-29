@@ -211,15 +211,91 @@ class SalahViewModel(
         _submitState.value = null
     }
 
-    fun refreshCommunityMosques() {
-        if (!mosqueRepository.isCloudAvailable) return
-        viewModelScope.launch {
-            val loc = userLocation.value
-            _communityMosques.value = mosqueRepository.fetchApprovedCommunityMosques().filter {
-                calculateDistanceBetween(loc.latitude, loc.longitude, it.latitude, it.longitude) <= COMMUNITY_RADIUS_KM
-            }
+    // All approved user-added mosques (last download), kept on the phone so they also show offline
+    private var approvedAll: List<Mosque> = loadApprovedCache()
+    private var lastApprovedFetch = 0L
+    private var lastFetchLat = Double.NaN
+    private var lastFetchLng = Double.NaN
+
+    init {
+        showApprovedNearby()
+    }
+
+    private fun showApprovedNearby() {
+        val loc = userLocation.value
+        _communityMosques.value = approvedAll.filter {
+            calculateDistanceBetween(loc.latitude, loc.longitude, it.latitude, it.longitude) <= COMMUNITY_RADIUS_KM
         }
     }
+
+    /**
+     * Loads mosques approved by the Admin (with their jamaat times) for everyone near the user.
+     * Downloads again when forced, after 10 minutes, or after moving 5 km; otherwise reuses the last list.
+     */
+    fun refreshCommunityMosques(force: Boolean = false) {
+        showApprovedNearby()
+        if (!mosqueRepository.isCloudAvailable) return
+        val loc = userLocation.value
+        val movedKm = if (lastFetchLat.isNaN()) Double.MAX_VALUE
+        else calculateDistanceBetween(lastFetchLat, lastFetchLng, loc.latitude, loc.longitude)
+        if (!force && System.currentTimeMillis() - lastApprovedFetch < 10 * 60_000L && movedKm < 5.0) return
+        viewModelScope.launch {
+            val fresh = mosqueRepository.fetchApprovedCommunityMosques()
+            lastApprovedFetch = System.currentTimeMillis()
+            lastFetchLat = loc.latitude
+            lastFetchLng = loc.longitude
+            if (fresh.isNotEmpty() || approvedAll.isEmpty()) {
+                approvedAll = fresh
+                saveApprovedCache(fresh)
+            }
+            showApprovedNearby()
+        }
+    }
+
+    private fun approvedPrefs() = appContext?.getSharedPreferences("community_mosques_cache", Context.MODE_PRIVATE)
+
+    private fun saveApprovedCache(list: List<Mosque>) {
+        val arr = org.json.JSONArray()
+        list.forEach { m ->
+            arr.put(
+                org.json.JSONObject()
+                    .put("id", m.id).put("remoteId", m.remoteId).put("name", m.name).put("address", m.address)
+                    .put("lat", m.latitude).put("lng", m.longitude).put("mapsUrl", m.mapsUrl)
+                    .put("fajr", m.fajrTime).put("dhuhr", m.dhuhrTime).put("asr", m.asrTime)
+                    .put("maghrib", m.maghribTime).put("isha", m.ishaTime).put("jumuah", m.jumuahTime1)
+                    .put("phone", m.contactPhone).put("women", m.hasWomenPrayerArea)
+                    .put("parking", m.hasParking).put("wheelchair", m.hasWheelchairAccess)
+            )
+        }
+        approvedPrefs()?.edit()?.putString("list", arr.toString())?.apply()
+    }
+
+    private fun loadApprovedCache(): List<Mosque> = runCatching {
+        val arr = org.json.JSONArray(approvedPrefs()?.getString("list", null) ?: return emptyList())
+        (0 until arr.length()).map { i ->
+            val o = arr.getJSONObject(i)
+            Mosque(
+                id = o.getLong("id"),
+                remoteId = o.optString("remoteId"),
+                name = o.optString("name"),
+                address = o.optString("address"),
+                latitude = o.getDouble("lat"),
+                longitude = o.getDouble("lng"),
+                mapsUrl = o.optString("mapsUrl"),
+                fajrTime = o.optString("fajr"),
+                dhuhrTime = o.optString("dhuhr"),
+                asrTime = o.optString("asr"),
+                maghribTime = o.optString("maghrib"),
+                ishaTime = o.optString("isha"),
+                jumuahTime1 = o.optString("jumuah"),
+                contactPhone = o.optString("phone"),
+                hasWomenPrayerArea = o.optBoolean("women"),
+                hasParking = o.optBoolean("parking"),
+                hasWheelchairAccess = o.optBoolean("wheelchair"),
+                status = com.hamidiqbal.quransalah.data.model.MosqueStatus.APPROVED
+            )
+        }
+    }.getOrDefault(emptyList())
 
     fun setDefaultMosque(mosque: Mosque) {
         mosqueRepository.setDefaultMosqueId(mosque.id)

@@ -103,10 +103,11 @@ class MosqueViewModel(private val mosqueRepository: MosqueRepository) : ViewMode
         }
     }
 
-    fun reviewSubmission(mosque: Mosque, approve: Boolean, reason: String = "") {
+    fun reviewSubmission(mosque: Mosque, approve: Boolean, reason: String = "", onDone: (Boolean) -> Unit = {}) {
         if (mosque.remoteId.isBlank()) return
         viewModelScope.launch {
             val ok = mosqueRepository.reviewCommunityMosque(mosque.remoteId, approve, reason)
+            onDone(ok)
             _statusMessage.value = when {
                 !ok -> "Couldn't update. Check your connection and that you're an Admin."
                 approve -> "${mosque.name} approved — now visible to everyone nearby."

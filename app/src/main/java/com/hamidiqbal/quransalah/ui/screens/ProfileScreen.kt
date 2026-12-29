@@ -196,7 +196,11 @@ fun ProfileScreen(
                             else -> pendingSubmissions.forEach { mosque ->
                                 MosqueSubmissionCard(
                                     mosque = mosque,
-                                    onApprove = { mosqueViewModel.reviewSubmission(mosque, approve = true) },
+                                    onApprove = {
+                                        mosqueViewModel.reviewSubmission(mosque, approve = true) { ok ->
+                                            if (ok) salahViewModel?.refreshCommunityMosques(force = true)
+                                        }
+                                    },
                                     onReject = { mosqueToReject = mosque }
                                 )
                                 Spacer(modifier = Modifier.height(10.dp))

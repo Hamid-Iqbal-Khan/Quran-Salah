@@ -89,12 +89,18 @@ fun AddMosqueDialog(
             shape = RoundedCornerShape(24.dp),
             color = MaterialTheme.colorScheme.surface
         ) {
-            if (submitState == "SENT") {
-                SubmittedView(onDone = {
+            // Sent: close the form right away and confirm with a message
+            val submitContext = androidx.compose.ui.platform.LocalContext.current
+            LaunchedEffect(submitState) {
+                if (submitState == "SENT") {
+                    android.widget.Toast.makeText(
+                        submitContext,
+                        "✓ Sent for approval. It will appear for everyone nearby once approved.",
+                        android.widget.Toast.LENGTH_LONG
+                    ).show()
                     salahViewModel.clearSubmitState()
                     onDismiss()
-                })
-                return@Surface
+                }
             }
 
             Column(Modifier.fillMaxSize()) {
