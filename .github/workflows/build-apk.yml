@@ -65,11 +65,11 @@ jobs:
       - name: Rename APK
         run: |
           mkdir -p out
-          cp app/build/outputs/apk/debug/*.apk "out/Quran-Salah-v1.1.apk"
+          cp app/build/outputs/apk/debug/*.apk "out/Quran-and-Salah.apk"
 
       - uses: actions/upload-artifact@v4
         with:
-          name: Quran-Salah-APK
+          name: Quran-and-Salah-APK
           path: out/*.apk
 
       - name: Publish APK as a GitHub Release
@@ -77,6 +77,6 @@ jobs:
         with:
           tag_name: v1.1-build-${{ github.run_number }}
           name: Quran & Salah v1.1 build ${{ github.run_number }}
-          body: Debug APK. Download the .apk below on your Android phone and open it to install.
+          body: Quran & Salah. Download the .apk below on your Android phone and open it to install.
           files: out/*.apk
           make_latest: true

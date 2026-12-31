@@ -94,6 +94,35 @@ fun ShopScreen(
         ShopStore.refreshOutlets()
     }
 
+    val showingSamples by ShopStore.usingSamples.collectAsState()
+    if (showingSamples && !ComingSoonNotice.shownThisLaunch) {
+        AlertDialog(
+            onDismissRequest = { ComingSoonNotice.shownThisLaunch = true },
+            icon = { Icon(Icons.Filled.Storefront, contentDescription = null, tint = Gold, modifier = Modifier.size(36.dp)) },
+            title = {
+                Text(
+                    "Shop coming soon",
+                    fontSize = 24.sp,
+                    fontWeight = FontWeight.ExtraBold,
+                    textAlign = androidx.compose.ui.text.style.TextAlign.Center
+                )
+            },
+            text = {
+                Text(
+                    "The items, prices and photos you see are samples only.\n\n" +
+                        "Real products, cart checkout and ordering will be available soon, in shā' Allāh.",
+                    fontSize = 15.sp,
+                    textAlign = androidx.compose.ui.text.style.TextAlign.Center
+                )
+            },
+            confirmButton = {
+                TextButton(onClick = { ComingSoonNotice.shownThisLaunch = true }) {
+                    Text("OK, got it", fontWeight = FontWeight.Bold)
+                }
+            }
+        )
+    }
+
     // Stores sorted by distance from the user (all within 50 km; Admins see every store)
     val nearbyOutlets: List<Pair<ShopOutlet, Double?>> = outlets
         .map { o -> o to location?.let { o.distanceKm(it.latitude, it.longitude) } }
@@ -304,6 +333,9 @@ private fun ShopHome(
     ) {
         item(span = { GridItemSpan(maxLineSpan) }) {
             ShopTopBar(title = "Shop", subtitle = "Islamic essentials", cartCount = cartCount, onCart = onCart, onOrders = onOrders, ordersLabel = if (isAdmin) "Orders" else "My orders")
+        }
+        if (usingSamples) {
+            item(span = { GridItemSpan(maxLineSpan) }) { ComingSoonBanner() }
         }
         if (isAdmin) {
             item(span = { GridItemSpan(maxLineSpan) }) { AdminStrip(usingSamples) }
@@ -568,6 +600,9 @@ private fun CategoryPage(
                 onCart = onCart,
                 onBack = onBack
             )
+        }
+        if (usingSamples) {
+            item(span = { GridItemSpan(maxLineSpan) }) { ComingSoonBanner(compact = true) }
         }
         item(span = { GridItemSpan(maxLineSpan) }) {
             LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -1117,7 +1152,7 @@ private fun PreviewNote() {
             Icon(Icons.Filled.Info, contentDescription = null, tint = Gold, modifier = Modifier.size(18.dp))
             Spacer(Modifier.width(8.dp))
             Text(
-                "Preview shop: items, prices and photos are samples. Real products are coming soon.",
+                "Sample items, prices and photos. Ordering opens soon.",
                 fontSize = 12.sp,
                 color = Color(0xFF7C2D12)
             )
@@ -1144,6 +1179,51 @@ internal fun ShopImage(url: String, emoji: String, modifier: Modifier = Modifier
                 contentScale = ContentScale.Crop,
                 modifier = Modifier.matchParentSize()
             )
+        }
+    }
+}
+
+
+/** Remembers that the "Shop coming soon" pop-up was seen during this app launch. */
+private object ComingSoonNotice {
+    var shownThisLaunch by mutableStateOf(false)
+}
+
+/** Big notice at the top of the Shop while it shows sample items. */
+@Composable
+private fun ComingSoonBanner(compact: Boolean = false) {
+    Surface(
+        shape = RoundedCornerShape(18.dp),
+        color = Color(0xFFFFF7ED),
+        border = BorderStroke(1.5.dp, Color(0xFFF59E0B)),
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        Row(
+            Modifier.padding(horizontal = 16.dp, vertical = if (compact) 10.dp else 16.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Icon(
+                Icons.Filled.Storefront,
+                contentDescription = null,
+                tint = Color(0xFFB45309),
+                modifier = Modifier.size(if (compact) 26.dp else 36.dp)
+            )
+            Spacer(Modifier.width(12.dp))
+            Column {
+                Text(
+                    "COMING SOON",
+                    fontSize = if (compact) 18.sp else 24.sp,
+                    fontWeight = FontWeight.Black,
+                    color = Color(0xFF9A3412),
+                    letterSpacing = 1.sp
+                )
+                Text(
+                    "Sample items, prices & photos only. Cart checkout and ordering open soon.",
+                    fontSize = if (compact) 12.sp else 13.sp,
+                    color = Color(0xFF7C2D12),
+                    fontWeight = FontWeight.SemiBold
+                )
+            }
         }
     }
 }
