@@ -196,6 +196,24 @@ class FirebaseAuthService(private val context: Context) {
         else -> "Something went wrong. Please try again."
     }
 
+    /**
+     * Permanently deletes the signed-in account. Returns null when done, or a message
+     * (Firebase asks for a fresh sign-in if the last one was long ago).
+     */
+    suspend fun deleteAccount(): String? {
+        val user = auth?.currentUser ?: return "You're not signed in."
+        return try {
+            user.delete().await()
+            runCatching { credentialManager.clearCredentialState(ClearCredentialStateRequest()) }
+            null
+        } catch (e: com.google.firebase.auth.FirebaseAuthRecentLoginRequiredException) {
+            "For your security, please sign out, sign in again, and then delete your account."
+        } catch (e: Exception) {
+            Log.e(TAG, "Delete account error: ${e.message}", e)
+            "Couldn't delete the account. Check your internet connection and try again."
+        }
+    }
+
     suspend fun signOut() {
         try {
             auth?.signOut()

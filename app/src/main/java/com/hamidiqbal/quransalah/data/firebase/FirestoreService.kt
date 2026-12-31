@@ -285,6 +285,18 @@ class FirestoreService(private val context: Context) {
         }
     }
 
+    /** Removes the user's profile (name, email, phone, city, location). */
+    suspend fun deleteUserProfile(userId: String): Boolean {
+        val db = firestore ?: return false
+        return try {
+            db.collection("users").document(userId).delete().await()
+            true
+        } catch (e: Exception) {
+            Log.e("FirestoreService", "deleteUserProfile error: ${e.message}", e)
+            false
+        }
+    }
+
     suspend fun getUserProfile(userId: String): Map<String, Any>? {
         val db = firestore ?: return null
         return try {

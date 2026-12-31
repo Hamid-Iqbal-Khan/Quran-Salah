@@ -190,8 +190,42 @@ private fun AboutPage(onBack: () -> Unit, onOpenSources: () -> Unit) {
                 Icon(Icons.Filled.ChevronRight, contentDescription = null, tint = CleanMinTextMuted)
             }
         }
+
+        val ctx = androidx.compose.ui.platform.LocalContext.current
+        Spacer(Modifier.height(12.dp))
+        Card(
+            modifier = Modifier
+                .padding(horizontal = 16.dp)
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(14.dp))
+                .clickable {
+                    runCatching {
+                        ctx.startActivity(
+                            android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(PRIVACY_POLICY_URL))
+                        )
+                    }
+                },
+            shape = RoundedCornerShape(14.dp),
+            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+            elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
+        ) {
+            Row(
+                modifier = Modifier.padding(16.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Icon(Icons.Filled.PrivacyTip, contentDescription = null, tint = CleanMinPrimary)
+                Spacer(Modifier.width(12.dp))
+                Column(Modifier.weight(1f)) {
+                    Text("Privacy policy", fontWeight = FontWeight.Bold)
+                    Text("What we collect, why, and how to delete your account", fontSize = 12.sp, color = CleanMinTextMuted)
+                }
+                Icon(Icons.Filled.ChevronRight, contentDescription = null, tint = CleanMinTextMuted)
+            }
+        }
     }
 }
+
+const val PRIVACY_POLICY_URL = "https://github.com/Hamid-Iqbal-Khan/Quran-Salah/blob/main/docs/PRIVACY_POLICY.md"
 
 @Composable
 private fun SourcesPage(onBack: () -> Unit) {

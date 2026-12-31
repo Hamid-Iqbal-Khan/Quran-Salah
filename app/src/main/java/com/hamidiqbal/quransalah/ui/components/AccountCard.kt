@@ -54,7 +54,8 @@ fun AccountCard(profileViewModel: ProfileViewModel) {
                     contact = listOf(email, phone, city).filter { it.isNotBlank() }.joinToString(" • "),
                     role = role,
                     onEditProfile = { profileViewModel.editProfile() },
-                    onSignOut = { profileViewModel.signOut() }
+                    onSignOut = { profileViewModel.signOut() },
+                    onDeleteAccount = { profileViewModel.deleteAccount() }
                 )
             } else {
                 SignInOptions(profileViewModel)
@@ -69,9 +70,11 @@ private fun SignedInAccount(
     contact: String,
     role: UserRole,
     onEditProfile: () -> Unit,
-    onSignOut: () -> Unit
+    onSignOut: () -> Unit,
+    onDeleteAccount: () -> Unit = {}
 ) {
     var confirmSignOut by remember { mutableStateOf(false) }
+    var confirmDelete by remember { mutableStateOf(false) }
     val displayName = name.ifBlank { contact.ifBlank { "Your account" } }
 
     Row(verticalAlignment = Alignment.CenterVertically) {
@@ -128,6 +131,35 @@ private fun SignedInAccount(
 
     // Signed-in status with Google Drive backup / restore
     DriveBackupPanel()
+
+    TextButton(
+        onClick = { confirmDelete = true },
+        contentPadding = PaddingValues(horizontal = 0.dp),
+        modifier = Modifier.testTag("delete_account_btn")
+    ) {
+        Text("Delete my account", fontSize = 12.sp, color = CleanMinTextMuted)
+    }
+
+    if (confirmDelete) {
+        AlertDialog(
+            onDismissRequest = { confirmDelete = false },
+            title = { Text("Delete your account?") },
+            text = {
+                Text(
+                    "This permanently deletes your sign-in and your profile (name, email, phone, city) from the app. " +
+                        "It can't be undone.\n\nYour Quran progress and prayer tracker stay on this phone and in your own Google Drive " +
+                        "(you can remove the Drive backup in Drive → Settings → Manage apps)."
+                )
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    confirmDelete = false
+                    onDeleteAccount()
+                }) { Text("Delete account", color = Color(0xFFDC2626)) }
+            },
+            dismissButton = { TextButton(onClick = { confirmDelete = false }) { Text("Cancel") } }
+        )
+    }
 
     if (confirmSignOut) {
         AlertDialog(

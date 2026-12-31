@@ -28,7 +28,8 @@ service cloud.firestore {
                     || (signedIn() && request.auth.uid == uid
                         && !request.resource.data.diff(resource.data).affectedKeys()
                               .hasAny(['role', 'roleUpdatedAt']));
-      allow delete: if isAdmin();
+      // Users can delete their own profile (Delete my account); Admins can delete any
+      allow delete: if isAdmin() || (signedIn() && request.auth.uid == uid);
 
       // Reading progress / prayer tracker are NOT kept in Firebase any more (they go to the user's own
       // Google Drive). Old copies from earlier versions can only be read or deleted by their owner.

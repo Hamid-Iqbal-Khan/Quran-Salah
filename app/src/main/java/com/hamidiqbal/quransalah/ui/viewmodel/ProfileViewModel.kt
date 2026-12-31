@@ -309,6 +309,18 @@ class ProfileViewModel(
         }
     }
 
+    /** Deletes the profile from the app's database and then the sign-in account itself. */
+    fun deleteAccount(onDone: (String?) -> Unit = {}) {
+        val service = authService ?: return
+        val uid = _currentUserId.value ?: return
+        viewModelScope.launch {
+            firestoreService?.deleteUserProfile(uid)
+            val err = service.deleteAccount()
+            if (err == null) handleLoggedOut() else _authErrorMessage.value = err
+            onDone(err)
+        }
+    }
+
     fun signOut() {
         val service = authService ?: return
         viewModelScope.launch {
