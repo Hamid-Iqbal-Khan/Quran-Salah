@@ -60,12 +60,13 @@ jobs:
           fi
 
       - name: Build debug APK
-        run: gradle :app:assembleDebug --stacktrace --no-configuration-cache
+        run: gradle :app:assembleDebug :app:bundleRelease --stacktrace --no-configuration-cache
 
       - name: Rename APK
         run: |
           mkdir -p out
           cp app/build/outputs/apk/debug/*.apk "out/Quran-and-Salah.apk"
+          cp app/build/outputs/bundle/release/*.aab "out/Quran-and-Salah-unsigned.aab"
 
       - uses: actions/upload-artifact@v4
         with:
@@ -78,5 +79,7 @@ jobs:
           tag_name: v1.1-build-${{ github.run_number }}
           name: Quran & Salah v1.1 build ${{ github.run_number }}
           body: Quran & Salah. Download the .apk below on your Android phone and open it to install.
-          files: out/*.apk
+          files: |
+            out/*.apk
+            out/*.aab
           make_latest: true

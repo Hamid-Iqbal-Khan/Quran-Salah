@@ -842,8 +842,10 @@ private fun AdminToolsCard(pendingMosques: Int, onOpenShop: () -> Unit) {
                 Text("Admin tools", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = Color(0xFF1E3A8A))
             }
             Spacer(Modifier.height(10.dp))
-            AdminToolRow(Icons.Filled.Storefront, "Shop products & stores", "Add items with price, photos, video & store link; edit, hide or delete", onOpenShop)
-            AdminToolRow(Icons.Filled.ReceiptLong, "Orders", "Open Shop → 🧾 to see new orders, call customers and update status", onOpenShop)
+            if (com.hamidiqbal.quransalah.AppFeatures.SHOP_ENABLED) {
+                AdminToolRow(Icons.Filled.Storefront, "Shop products & stores", "Add items with price, photos, video & store link; edit, hide or delete", onOpenShop)
+                AdminToolRow(Icons.Filled.ReceiptLong, "Orders", "Open Shop → 🧾 to see new orders, call customers and update status", onOpenShop)
+            }
             AdminToolRow(
                 Icons.Filled.Mosque,
                 "Mosques to review",

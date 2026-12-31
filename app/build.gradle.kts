@@ -48,7 +48,8 @@ android {
       isCrunchPngs = false
       isMinifyEnabled = false
       proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
-      signingConfig = signingConfigs.getByName("release")
+      // CI builds the Play bundle unsigned; it's signed afterwards with the Play upload key
+      signingConfig = if (System.getenv("STORE_PASSWORD") != null) signingConfigs.getByName("release") else null
     }
     debug {
       signingConfig = signingConfigs.getByName("debugConfig")

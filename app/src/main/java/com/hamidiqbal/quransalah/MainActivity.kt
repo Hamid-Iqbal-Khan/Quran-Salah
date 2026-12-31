@@ -529,7 +529,7 @@ private fun AppBottomNavigation(
             containerColor = MaterialTheme.colorScheme.surface,
             tonalElevation = 0.dp
         ) {
-            NavigationDestination.values().filter { it.inNavBar }.forEach { destination ->
+            NavigationDestination.values().filter { it.inNavBar && (it != NavigationDestination.SHOP || AppFeatures.SHOP_ENABLED) }.forEach { destination ->
                 val isSelected = currentDestination == destination
                 NavigationBarItem(
                     selected = isSelected,
@@ -574,7 +574,7 @@ private fun AppNavigationRail(
         modifier = Modifier.fillMaxHeight()
     ) {
         Spacer(modifier = Modifier.weight(1f))
-        NavigationDestination.values().filter { it.inNavBar }.forEach { destination ->
+        NavigationDestination.values().filter { it.inNavBar && (it != NavigationDestination.SHOP || AppFeatures.SHOP_ENABLED) }.forEach { destination ->
             val isSelected = currentDestination == destination
             NavigationRailItem(
                 selected = isSelected,
