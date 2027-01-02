@@ -38,6 +38,7 @@ import com.hamidiqbal.quransalah.data.model.Mosque
 import com.hamidiqbal.quransalah.data.model.UserRole
 import com.hamidiqbal.quransalah.ui.components.*
 import com.hamidiqbal.quransalah.ui.theme.*
+import com.hamidiqbal.quransalah.ui.components.SalahCalendarSection
 import com.hamidiqbal.quransalah.ui.viewmodel.MosqueViewModel
 import com.hamidiqbal.quransalah.ui.viewmodel.ProfileViewModel
 import com.hamidiqbal.quransalah.ui.viewmodel.SalahViewModel
@@ -393,6 +394,14 @@ fun SalahScreen(
                         }
                     }
                 }
+            }
+
+            // 1b. Daily Prayer Tracker: mark prayers for today or past days, see Offered / Qaza
+            item {
+                SalahCalendarSection(
+                    profileViewModel = profileViewModel,
+                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
+                )
             }
 
             // 2. Mosque Search & Facility Filters

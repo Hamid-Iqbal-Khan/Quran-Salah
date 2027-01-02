@@ -35,7 +35,6 @@ import com.hamidiqbal.quransalah.ui.components.FontSizeSettingsDialog
 import com.hamidiqbal.quransalah.ui.components.MosqueCard
 import com.hamidiqbal.quransalah.ui.components.PrayerReminderBottomSheet
 import com.hamidiqbal.quransalah.ui.components.ReciterSelectionBottomSheet
-import com.hamidiqbal.quransalah.ui.components.SalahCalendarSection
 import com.hamidiqbal.quransalah.ui.theme.*
 import com.hamidiqbal.quransalah.ui.viewmodel.MosqueViewModel
 import com.hamidiqbal.quransalah.ui.viewmodel.ProfileViewModel
@@ -132,13 +131,6 @@ fun ProfileScreen(
                 AccountCard(profileViewModel = profileViewModel)
             }
 
-
-            // 2. Salah Calendar & Daily Prayer Tracker
-            item {
-                SalahCalendarSection(
-                    profileViewModel = profileViewModel
-                )
-            }
 
             // 3. Admin Console (when role is ADMIN)
             if (currentUserRole == UserRole.ADMIN) {

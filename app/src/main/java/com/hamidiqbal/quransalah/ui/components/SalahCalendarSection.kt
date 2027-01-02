@@ -18,6 +18,7 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -146,6 +147,13 @@ fun SalahCalendarSection(
     val daysWithAllFive = days.filter { it.isCurrentMonth }
         .mapNotNull { monthRecords[it.dateString] }
         .count { it.isAllCompleted }
+    // Qaza: prayers not marked on days that have already passed (today excluded, future ignored)
+    val todayStr = remember {
+        val c = java.util.Calendar.getInstance()
+        String.format(Locale.US, "%04d-%02d-%02d", c.get(java.util.Calendar.YEAR), c.get(java.util.Calendar.MONTH) + 1, c.get(java.util.Calendar.DAY_OF_MONTH))
+    }
+    val qazaPrayers = days.filter { it.isCurrentMonth && it.dateString < todayStr }
+        .sumOf { 5 - (monthRecords[it.dateString]?.completedCount ?: 0) }
     val monthlyPercent = if (totalPossiblePrayers > 0) {
         (totalPerformedPrayers * 100) / totalPossiblePrayers
     } else 0
@@ -349,8 +357,13 @@ fun SalahCalendarSection(
                             day = day,
                             isSelected = isSelected,
                             completedCount = completedCount,
-                            onClick = { profileViewModel.selectDate(day.dateString) },
-                            modifier = Modifier.weight(1f)
+                            onClick = {
+                                // Future days can't be marked yet
+                                if (day.dateString <= todayStr) profileViewModel.selectDate(day.dateString)
+                            },
+                            modifier = Modifier
+                                .weight(1f)
+                                .alpha(if (day.dateString > todayStr) 0.35f else 1f)
                         )
                     }
                 }
@@ -369,10 +382,10 @@ fun SalahCalendarSection(
                 onMarkAll = { done -> profileViewModel.markAllPrayersForSelectedDate(done) }
             )
 
-            if (expanded) {
+            run {
             Spacer(modifier = Modifier.height(14.dp))
 
-            // 6. Monthly Overview Quick Stats Strip
+            // 6. Monthly Overview Quick Stats Strip (this month)
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
@@ -396,6 +409,31 @@ fun SalahCalendarSection(
                         )
                         Text(
                             text = "Offered",
+                            fontSize = 10.5.sp,
+                            color = CleanMinTextMuted
+                        )
+                    }
+                }
+
+                // Qaza (missed) Prayers Stat
+                Surface(
+                    color = CleanMinSurfaceVariant.copy(alpha = 0.6f),
+                    shape = RoundedCornerShape(12.dp),
+                    border = BorderStroke(1.dp, CleanMinBorder),
+                    modifier = Modifier.weight(1f).testTag("qaza_stat")
+                ) {
+                    Column(
+                        modifier = Modifier.padding(10.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally
+                    ) {
+                        Text(
+                            text = "$qazaPrayers",
+                            fontSize = 16.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = if (qazaPrayers > 0) Color(0xFFDC2626) else CleanMinPrimary
+                        )
+                        Text(
+                            text = "Qaza",
                             fontSize = 10.5.sp,
                             color = CleanMinTextMuted
                         )
