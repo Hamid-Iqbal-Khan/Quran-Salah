@@ -10,6 +10,8 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -361,10 +363,13 @@ fun MushafPageReader(
         if (showQuickTranslationDialog && selectedAyahForAction != null) {
             val ayah = selectedAyahForAction!!
             Dialog(onDismissRequest = { showQuickTranslationDialog = false }) {
+                val maxDialogHeight = (androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp * 0.9f).dp
                 Surface(
                     shape = RoundedCornerShape(24.dp),
                     color = MaterialTheme.colorScheme.surface,
-                    modifier = Modifier.fillMaxWidth()
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(max = maxDialogHeight)
                 ) {
                     Column(modifier = Modifier.padding(20.dp)) {
                         Row(
@@ -392,6 +397,13 @@ fun MushafPageReader(
 
                         Spacer(modifier = Modifier.height(12.dp))
 
+                        // Scrollable body: long verses and translations scroll between the
+                        // fixed header and the fixed bottom button.
+                        Column(
+                            modifier = Modifier
+                                .weight(1f, fill = false)
+                                .verticalScroll(rememberScrollState())
+                        ) {
                         // Arabic text
                         Surface(
                             color = CleanMinSurfaceVariant,
@@ -419,8 +431,9 @@ fun MushafPageReader(
                             TranslationSnippet(title = "हिंदी (Hindi)", text = ayah.translationHindi)
                             TranslationSnippet(title = "اردو (Urdu)", text = ayah.translationUrdu, isRtl = true)
                         }
+                        }
 
-                        Spacer(modifier = Modifier.height(18.dp))
+                        Spacer(modifier = Modifier.height(14.dp))
 
                         Button(
                             onClick = {
